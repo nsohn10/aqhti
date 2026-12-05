@@ -1,0 +1,231 @@
+#################################################################
+# Ontotext Refine CONSTRUCT mappings for the AQHTI ontology.
+# One query per Refine project. Run each in the project's SPARQL tab,
+# or send it to GraphDB as INSERT { ... } WHERE { ... }.
+#
+# Before you start:
+#  1. When you create each project, UNCHECK "Parse cell text into
+#     numbers". Otherwise "04" / "013" / "0019" lose their leading zeros
+#     and the site IRIs stop matching the AQI file's "04-013-0019".
+#  2. Replace PROJECT_ID. To get the exact SERVICE IRI and the way your
+#     version writes column predicates, click "Generate SPARQL" once in
+#     the RDF Mapper. Then copy that form here.
+#  3. Column predicates below use underscores (mapper:Date_Local). If
+#     your Refine version won't accept the column names as they are,
+#     rename the columns (Edit column > Rename) to match.
+#################################################################
+
+
+### 1. Daily_{PM10|NO2|SO2|Ozone}_Level_Maricopa.csv  (same schema, reuse for all four)
+
+PREFIX aqh:    <http://example.org/aqhti/ontology#>
+PREFIX res:    <http://example.org/aqhti/resource/>
+PREFIX sosa:   <http://www.w3.org/ns/sosa/>
+PREFIX geo:    <http://www.opengis.net/ont/geosparql#>
+PREFIX unit:   <http://qudt.org/vocab/unit/>
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX mapper: <http://www.ontotext.com/mapper/>
+
+CONSTRUCT {
+  ?county a aqh:County ; rdfs:label ?countyLabel ; aqh:areaCode ?fips ; aqh:locatedIn ?state .
+  ?state  a aqh:State  ; rdfs:label ?State_Name ; aqh:areaCode ?State_Code .
+  ?cbsa   a aqh:CoreBasedStatisticalArea ; rdfs:label ?CBSA_Name .
+
+  ?site a aqh:MonitoringSite ;
+        aqh:aqsSiteId ?siteId ;
+        aqh:siteName ?Local_Site_Name ;
+        aqh:address ?Address ;
+        aqh:latitude ?lat ; aqh:longitude ?lon ; aqh:datum ?Datum ;
+        aqh:locatedIn ?county , ?cbsa ;
+        geo:hasGeometry ?geom .
+  ?geom a geo:Geometry ; geo:asWKT ?wkt .
+
+  ?monitor a aqh:Monitor ;
+        sosa:isHostedBy ?site ;
+        aqh:measures ?pollutant ;
+        aqh:poc ?poc ;
+        aqh:methodCode ?Method_Code ;
+        aqh:methodName ?Method_Name .
+
+  ?obs a aqh:DailyPollutantObservation ;
+        sosa:madeBySensor ?monitor ;
+        sosa:observedProperty ?pollutant ;
+        sosa:hasFeatureOfInterest ?site ;
+        aqh:observationDate ?date ;
+        aqh:sampleDuration ?Sample_Duration ;
+        aqh:underStandard ?standard ;
+        aqh:arithmeticMean ?mean ;
+        aqh:firstMaxValue ?max ;
+        aqh:firstMaxHour ?maxHour ;
+        aqh:observationCount ?count ;
+        aqh:observationPercent ?pct ;
+        aqh:aqiValue ?aqi ;
+        aqh:unitOfMeasure ?unit ;
+        aqh:eventType ?event ;
+        aqh:fromSource aqh:EPA_AirData .
+}
+WHERE {
+  SERVICE <ontorefine:PROJECT_ID> {
+    ?row a mapper:Row ;
+         mapper:State_Code ?State_Code ; mapper:County_Code ?County_Code ;
+         mapper:Site_Num ?Site_Num ; mapper:Parameter_Code ?Parameter_Code ;
+         mapper:POC ?POC ; mapper:Latitude ?Latitude ; mapper:Longitude ?Longitude ;
+         mapper:Datum ?Datum ; mapper:Sample_Duration ?Sample_Duration ;
+         mapper:Pollutant_Standard ?Pollutant_Standard ; mapper:Date_Local ?Date_Local ;
+         mapper:Units_of_Measure ?Units ; mapper:Observation_Count ?Observation_Count ;
+         mapper:Observation_Percent ?Observation_Percent ;
+         mapper:Arithmetic_Mean ?Arithmetic_Mean ; mapper:1st_Max_Value ?First_Max ;
+         mapper:1st_Max_Hour ?First_Max_Hour ;
+         mapper:Method_Code ?Method_Code ; mapper:Method_Name ?Method_Name ;
+         mapper:Local_Site_Name ?Local_Site_Name ; mapper:Address ?Address ;
+         mapper:State_Name ?State_Name ; mapper:County_Name ?County_Name ;
+         mapper:CBSA_Name ?CBSA_Name .
+    OPTIONAL { ?row mapper:AQI ?AQI }
+    OPTIONAL { ?row mapper:Event_Type ?Event_Type }
+  }
+
+  BIND(CONCAT(?State_Code, "-", ?County_Code, "-", ?Site_Num) AS ?siteId)
+  BIND(CONCAT(?State_Code, ?County_Code) AS ?fips)
+  BIND(CONCAT(?County_Name, " County") AS ?countyLabel)
+  BIND(IRI(CONCAT(STR(res:), "site/", ?siteId)) AS ?site)
+  BIND(IRI(CONCAT(STR(res:), "site/", ?siteId, "/geom")) AS ?geom)
+  BIND(IRI(CONCAT(STR(res:), "county/", ?fips)) AS ?county)
+  BIND(IRI(CONCAT(STR(res:), "state/", ?State_Code)) AS ?state)
+  BIND(IRI(CONCAT(STR(res:), "cbsa/", ENCODE_FOR_URI(?CBSA_Name))) AS ?cbsa)
+  BIND(IRI(CONCAT(STR(res:), "monitor/", ?siteId, "-", ?Parameter_Code, "-", ?POC)) AS ?monitor)
+  BIND(IRI(CONCAT(STR(res:), "obs/", ?siteId, "-", ?Parameter_Code, "-", ?POC, "-", ?Date_Local, "-",
+                  ENCODE_FOR_URI(REPLACE(?Sample_Duration, "[^A-Za-z0-9]+", "_")))) AS ?obs)
+
+  BIND(xsd:decimal(?Latitude)  AS ?lat)
+  BIND(xsd:decimal(?Longitude) AS ?lon)
+  BIND(STRDT(CONCAT("POINT(", ?Longitude, " ", ?Latitude, ")"), geo:wktLiteral) AS ?wkt)
+  BIND(xsd:integer(?POC) AS ?poc)
+  BIND(STRDT(?Date_Local, xsd:date) AS ?date)
+  BIND(xsd:decimal(?Arithmetic_Mean) AS ?mean)
+  BIND(xsd:decimal(?First_Max) AS ?max)
+  BIND(xsd:integer(?First_Max_Hour) AS ?maxHour)
+  BIND(xsd:integer(?Observation_Count) AS ?count)
+  BIND(xsd:decimal(?Observation_Percent) AS ?pct)
+  BIND(IF(BOUND(?AQI) && ?AQI != "", xsd:integer(?AQI), ?unbound) AS ?aqi)
+  BIND(IF(BOUND(?Event_Type) && ?Event_Type != "", ?Event_Type, "None") AS ?event)
+
+  BIND(IF(?Parameter_Code = "81102", aqh:PM10,
+       IF(?Parameter_Code = "44201", aqh:Ozone,
+       IF(?Parameter_Code = "42602", aqh:NO2,
+       IF(?Parameter_Code = "42401", aqh:SO2,
+          IRI(CONCAT(STR(res:), "pollutant/", ?Parameter_Code)))))) AS ?pollutant)
+
+  BIND(IF(?Pollutant_Standard = "PM10 24-hour 2006", aqh:PM10_24hr_2006,
+       IF(?Pollutant_Standard = "Ozone 8-hour 2015", aqh:Ozone_8hr_2015,
+       IF(?Pollutant_Standard = "NO2 1-hour 2010",   aqh:NO2_1hr_2010,
+       IF(?Pollutant_Standard = "SO2 1-hour 2010",   aqh:SO2_1hr_2010,
+       IF(?Pollutant_Standard = "SO2 3-hour 1971",   aqh:SO2_3hr_1971, ?unbound))))) AS ?standard)
+
+  BIND(IF(STRSTARTS(?Units, "Parts per million"), unit:PPM,
+       IF(STRSTARTS(?Units, "Parts per billion"), unit:PPB,
+       IF(STRSTARTS(?Units, "Micrograms/cubic meter"), unit:MicroGM-PER-M3, ?unbound))) AS ?unit)
+}
+
+
+### 2. Daily_AQI_Level_Maricopa.csv
+
+PREFIX aqh:    <http://example.org/aqhti/ontology#>
+PREFIX res:    <http://example.org/aqhti/resource/>
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX mapper: <http://www.ontotext.com/mapper/>
+
+CONSTRUCT {
+  ?cbsa a aqh:CoreBasedStatisticalArea ; rdfs:label ?CBSA ; aqh:areaCode ?CBSA_Code .
+  ?rec a aqh:DailyAQIRecord ;
+       aqh:forArea ?cbsa ;
+       aqh:observationDate ?date ;
+       aqh:aqiValue ?aqi ;
+       aqh:hasAQICategory ?cat ;
+       aqh:definingPollutant ?pollutant ;
+       aqh:definingSite ?site ;
+       aqh:numberOfSitesReporting ?n ;
+       aqh:fromSource aqh:EPA_AirData .
+}
+WHERE {
+  SERVICE <ontorefine:PROJECT_ID> {
+    ?row a mapper:Row ;
+         mapper:CBSA ?CBSA ; mapper:CBSA_Code ?CBSA_Code ; mapper:Date ?Date ;
+         mapper:AQI ?AQI ; mapper:Category ?Category ;
+         mapper:Defining_Parameter ?Param ; mapper:Defining_Site ?Defining_Site ;
+         mapper:Number_of_Sites_Reporting ?Sites .
+  }
+  # Same CBSA IRI pattern as query 1, so the two files point at one area node
+  BIND(IRI(CONCAT(STR(res:), "cbsa/", ENCODE_FOR_URI(?CBSA))) AS ?cbsa)
+  BIND(IRI(CONCAT(STR(res:), "aqi/", ?CBSA_Code, "-", ?Date)) AS ?rec)
+  BIND(IRI(CONCAT(STR(res:), "site/", ?Defining_Site)) AS ?site)
+  BIND(STRDT(?Date, xsd:date) AS ?date)
+  BIND(xsd:integer(?AQI) AS ?aqi)
+  BIND(xsd:integer(?Sites) AS ?n)
+  BIND(IF(?Category = "Good", aqh:Good,
+       IF(?Category = "Moderate", aqh:Moderate,
+       IF(?Category = "Unhealthy for Sensitive Groups", aqh:UnhealthyForSensitiveGroups,
+       IF(?Category = "Unhealthy", aqh:Unhealthy,
+       IF(?Category = "Very Unhealthy", aqh:VeryUnhealthy,
+       IF(?Category = "Hazardous", aqh:Hazardous, ?unbound)))))) AS ?cat)
+  BIND(IF(?Param = "PM10", aqh:PM10,
+       IF(?Param = "PM2.5", aqh:PM2_5,
+       IF(?Param = "Ozone", aqh:Ozone,
+       IF(?Param = "NO2", aqh:NO2,
+       IF(?Param = "SO2", aqh:SO2,
+       IF(?Param = "CO", aqh:CO, ?unbound)))))) AS ?pollutant)
+}
+
+
+### 3. EPHTdata_combined.xlsx  (Arizona EPHT asthma ED visits)
+
+PREFIX aqh:    <http://example.org/aqhti/ontology#>
+PREFIX res:    <http://example.org/aqhti/resource/>
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX mapper: <http://www.ontotext.com/mapper/>
+
+CONSTRUCT {
+  ?area a ?areaClass ; rdfs:label ?NAME ; aqh:areaCode ?GeogID .
+  ?content a aqh:ContentArea ; rdfs:label ?contentAreaName ; aqh:domainCode ?Domain .
+  ?indicator a aqh:HealthIndicator ; rdfs:label ?indicatorName ;
+             aqh:indicatorCode ?Indicator ; aqh:inContentArea ?content .
+  ?measure a aqh:HealthMeasure ; rdfs:label ?measureName ;
+           aqh:measureCode ?Measure ; aqh:measureOf ?indicator ;
+           aqh:isAgeAdjusted ?ageAdj ; aqh:ratePerPopulation ?per .
+  ?rec a aqh:HealthOutcomeRecord ;
+       aqh:forArea ?area ;
+       aqh:hasMeasure ?measure ;
+       aqh:measureValue ?val ;
+       aqh:reportingYear ?yr ;
+       aqh:reportingMonth ?mo ;
+       aqh:reportingPeriod ?ym ;
+       aqh:retrievedAt ?retrieved ;
+       aqh:fromSource aqh:AZ_EPHT .
+}
+WHERE {
+  SERVICE <ontorefine:PROJECT_ID> {
+    ?row a mapper:Row ;
+         mapper:Domain ?Domain ; mapper:Indicator ?Indicator ; mapper:Year ?Year ;
+         mapper:GeogID ?GeogID ; mapper:NAME ?NAME ; mapper:Month ?Month ;
+         mapper:Measure ?Measure ; mapper:Value ?Value ; mapper:ts ?ts ;
+         mapper:measureName ?measureName ; mapper:indicatorName ?indicatorName ;
+         mapper:contentAreaName ?contentAreaName .
+  }
+  BIND(?GeogID = "ALL" AS ?isState)
+  BIND(IF(?isState, aqh:State, aqh:CommunityHealthAnalysisArea) AS ?areaClass)
+  BIND(IF(?isState, IRI(CONCAT(STR(res:), "state/04")),
+                    IRI(CONCAT(STR(res:), "chaa/", ?GeogID))) AS ?area)
+  BIND(IRI(CONCAT(STR(res:), "content/", ?Domain)) AS ?content)
+  BIND(IRI(CONCAT(STR(res:), "indicator/", ?Indicator)) AS ?indicator)
+  BIND(IRI(CONCAT(STR(res:), "measure/", ?Measure)) AS ?measure)
+  BIND(IRI(CONCAT(STR(res:), "health/", ?Measure, "-", ?GeogID, "-", ?Year, "-", ?Month)) AS ?rec)
+  BIND(xsd:decimal(?Value) AS ?val)
+  BIND(STRDT(?Year, xsd:gYear) AS ?yr)
+  BIND(xsd:integer(?Month) AS ?mo)
+  BIND(STRDT(CONCAT(?Year, "-", IF(STRLEN(?Month) = 1, CONCAT("0", ?Month), ?Month)), xsd:gYearMonth) AS ?ym)
+  BIND(STRDT(?ts, xsd:dateTime) AS ?retrieved)
+  BIND(CONTAINS(LCASE(?measureName), "age-adjusted") AS ?ageAdj)
+  BIND(IF(CONTAINS(?measureName, "10,000"), 10000, ?unbound) AS ?per)
+}

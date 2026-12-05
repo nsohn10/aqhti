@@ -1,0 +1,129 @@
+#################################################################
+# AQHTI trend queries for GraphDB (run one at a time in the SPARQL tab).
+# The SPARQL tab can chart SELECT results (Google Charts view).
+#################################################################
+
+### 1. Statewide yearly trend (Arizona benchmark, GeogID = ALL)
+
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+SELECT ?year (ROUND(AVG(?rate) * 100) / 100 AS ?meanMonthlyRate)
+WHERE {
+  ?r a aqh:HealthOutcomeRecord ;
+     aqh:forArea ?area ;
+     aqh:measureValue ?rate ;
+     aqh:reportingYear ?y .
+  ?area a aqh:State .
+  BIND(xsd:integer(STR(?y)) AS ?year)
+}
+GROUP BY ?year
+ORDER BY ?year
+
+
+### 2. Seasonality: average rate by calendar month, all years, statewide
+
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+
+SELECT ?month (ROUND(AVG(?rate) * 100) / 100 AS ?meanRate)
+WHERE {
+  ?r a aqh:HealthOutcomeRecord ;
+     aqh:forArea ?area ;
+     aqh:measureValue ?rate ;
+     aqh:reportingMonth ?month .
+  ?area a aqh:State .
+}
+GROUP BY ?month
+ORDER BY ?month
+
+
+### 3. Linear trend per area: slope (change in rate per year), least squares
+#    x = year + (month-1)/12. Positive slope = rising ED-visit rate.
+
+PREFIX aqh:  <http://example.org/aqhti/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+
+SELECT ?areaName ?n ?firstYearMean ?slopePerYear
+WHERE {
+  {
+    SELECT ?area (COUNT(?rate) AS ?n)
+           (SUM(?x) AS ?sx) (SUM(?rate) AS ?sy)
+           (SUM(?x * ?rate) AS ?sxy) (SUM(?x * ?x) AS ?sxx)
+           (SUM(IF(?x < 1, ?rate, 0)) AS ?s0) (SUM(IF(?x < 1, 1, 0)) AS ?n0)
+    WHERE {
+      ?r a aqh:HealthOutcomeRecord ;
+         aqh:forArea ?area ;
+         aqh:measureValue ?rate ;
+         aqh:reportingYear ?y ;
+         aqh:reportingMonth ?m .
+      BIND((xsd:integer(STR(?y)) - 2015) + (?m - 1) / 12.0 AS ?x)
+    }
+    GROUP BY ?area
+  }
+  ?area rdfs:label ?areaName .
+  BIND(IF(?n0 > 0, ROUND(?s0 / ?n0 * 100) / 100, ?nil) AS ?firstYearMean)
+  BIND((?n * ?sxy - ?sx * ?sy) / (?n * ?sxx - ?sx * ?sx) AS ?slope)
+  BIND(ROUND(?slope * 1000) / 1000 AS ?slopePerYear)
+  FILTER(?n >= 36)          # at least 3 years of months
+}
+ORDER BY DESC(?slopePerYear)
+
+
+### 4. Change from first to last year per area (2015 vs 2020)
+
+PREFIX aqh:  <http://example.org/aqhti/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+
+SELECT ?areaName ?mean2015 ?mean2020 (ROUND((?mean2020 - ?mean2015) * 100) / 100 AS ?change)
+WHERE {
+  {
+    SELECT ?area (SUM(?a) AS ?s15) (SUM(?c15) AS ?n15) (SUM(?b) AS ?s20) (SUM(?c20) AS ?n20)
+    WHERE {
+      ?r a aqh:HealthOutcomeRecord ; aqh:forArea ?area ;
+         aqh:measureValue ?rate ; aqh:reportingYear ?y .
+      BIND(xsd:integer(STR(?y)) AS ?year)
+      BIND(IF(?year = 2015, ?rate, 0) AS ?a)  BIND(IF(?year = 2015, 1, 0) AS ?c15)
+      BIND(IF(?year = 2020, ?rate, 0) AS ?b)  BIND(IF(?year = 2020, 1, 0) AS ?c20)
+    }
+    GROUP BY ?area
+  }
+  ?area rdfs:label ?areaName .
+  FILTER(?n15 > 0 && ?n20 > 0)      # area must have data in both years
+  BIND(ROUND(?s15 / ?n15 * 100) / 100 AS ?mean2015)
+  BIND(ROUND(?s20 / ?n20 * 100) / 100 AS ?mean2020)
+}
+ORDER BY DESC(?change)
+
+
+### 5. Monthly air quality next to asthma rate, 2020 (needs the AQI data loaded too)
+#    Asthma side = mean across CHAAs (all of Arizona unless you filter to Maricopa CHAAs).
+
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+
+SELECT ?period ?meanAQI ?unhealthyDays ?meanAsthmaRate
+WHERE {
+  {
+    SELECT ?period (ROUND(AVG(?aqi)) AS ?meanAQI)
+           (SUM(IF(?rank >= 3, 1, 0)) AS ?unhealthyDays)
+    WHERE {
+      ?d a aqh:DailyAQIRecord ; aqh:aqiValue ?aqi ;
+         aqh:observationDate ?date ; aqh:hasAQICategory ?cat .
+      ?cat aqh:severityRank ?rank .
+      BIND(SUBSTR(STR(?date), 1, 7) AS ?period)
+    }
+    GROUP BY ?period
+  }
+  {
+    SELECT ?p (ROUND(AVG(?rate) * 100) / 100 AS ?meanAsthmaRate)
+    WHERE {
+      ?r a aqh:HealthOutcomeRecord ; aqh:forArea ?area ;
+         aqh:measureValue ?rate ; aqh:reportingPeriod ?p .
+      ?area a aqh:CommunityHealthAnalysisArea .
+    }
+    GROUP BY ?p
+  }
+  FILTER(STR(?p) = ?period)
+}
+ORDER BY ?period

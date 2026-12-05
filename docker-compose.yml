@@ -1,0 +1,30 @@
+# Local stack: GraphDB (always) and Ontotext Refine (only with --profile refine).
+#   docker compose up -d                    # GraphDB on http://localhost:7200
+#   docker compose --profile refine up -d   # also Refine on http://localhost:7333
+services:
+  graphdb:
+    image: ontotext/graphdb:10.8.0
+    container_name: aqhti-graphdb
+    restart: unless-stopped
+    environment:
+      # CORS on so the page also works when opened straight from disk (GraphDB is bound to localhost only)
+      GDB_JAVA_OPTS: "-Xms2g -Xmx2g -Dgraphdb.workbench.cors.enable=true"
+    ports:
+      - "127.0.0.1:7200:7200"
+    volumes:
+      - graphdb-data:/opt/graphdb/home
+
+  refine:
+    image: ontotext/refine
+    profiles: ["refine"]
+    restart: unless-stopped
+    environment:
+      SERVER_HOST: localhost
+    ports:
+      - "127.0.0.1:7333:7333"
+    volumes:
+      - refine-data:/opt/ontorefine/data
+
+volumes:
+  graphdb-data:
+  refine-data:

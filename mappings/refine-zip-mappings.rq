@@ -1,0 +1,80 @@
+#################################################################
+# Ontotext Refine mappings for the ZIP extension.
+# Inputs come from build_zip_crosswalk.py. Untick "Parse cell text into
+# numbers" when you create each project, so ZIPs and site IDs stay text.
+#################################################################
+
+### 1. chaa_zip_crosswalk.csv
+
+PREFIX aqh:    <http://example.org/aqhti/ontology#>
+PREFIX res:    <http://example.org/aqhti/resource/>
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX mapper: <http://www.ontotext.com/mapper/>
+
+CONSTRUCT {
+  ?zip a aqh:ZipCodeArea ; aqh:zipCode ?ZCTA ; rdfs:label ?zipLabel .
+  ?chaa aqh:overlapsArea ?zip .
+  ?zip  aqh:overlapsArea ?chaa .
+  ?ov a aqh:AreaOverlap ;
+      aqh:healthArea ?chaa ;
+      aqh:zipArea ?zip ;
+      aqh:overlapAreaSqKm ?sqkm ;
+      aqh:shareOfHealthArea ?sChaa ;
+      aqh:shareOfZipArea ?sZip .
+}
+WHERE {
+  SERVICE <ontorefine:PROJECT_ID> {
+    ?row a mapper:Row ;
+         mapper:CHAA_ID ?CHAA_ID ; mapper:ZCTA ?ZCTA ;
+         mapper:overlap_sqkm ?overlap_sqkm ;
+         mapper:share_of_chaa ?share_of_chaa ;
+         mapper:share_of_zcta ?share_of_zcta .
+  }
+  # Same CHAA IRI as the EPHT mapping (res:chaa/{GeogID}), so the two link up
+  BIND(IRI(CONCAT(STR(res:), "chaa/", ?CHAA_ID)) AS ?chaa)
+  BIND(IRI(CONCAT(STR(res:), "zcta/", ?ZCTA)) AS ?zip)
+  BIND(IRI(CONCAT(STR(res:), "overlap/chaa-", ?CHAA_ID, "-zcta-", ?ZCTA)) AS ?ov)
+  BIND(CONCAT("ZCTA ", ?ZCTA) AS ?zipLabel)
+  BIND(xsd:decimal(?overlap_sqkm) AS ?sqkm)
+  BIND(xsd:decimal(?share_of_chaa) AS ?sChaa)
+  BIND(xsd:decimal(?share_of_zcta) AS ?sZip)
+}
+
+
+### 2. site_zip.csv
+
+PREFIX aqh:    <http://example.org/aqhti/ontology#>
+PREFIX res:    <http://example.org/aqhti/resource/>
+PREFIX rdfs:   <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX mapper: <http://www.ontotext.com/mapper/>
+
+CONSTRUCT {
+  ?zip a aqh:ZipCodeArea ; aqh:zipCode ?ZCTA ; rdfs:label ?zipLabel .
+  ?site aqh:locatedIn ?zip .
+}
+WHERE {
+  SERVICE <ontorefine:PROJECT_ID> {
+    ?row a mapper:Row ; mapper:Site_ID ?Site_ID ; mapper:ZCTA ?ZCTA .
+  }
+  BIND(IRI(CONCAT(STR(res:), "site/", ?Site_ID)) AS ?site)
+  BIND(IRI(CONCAT(STR(res:), "zcta/", ?ZCTA)) AS ?zip)
+  BIND(CONCAT("ZCTA ", ?ZCTA) AS ?zipLabel)
+}
+
+
+### 3. Example: asthma ED rate by ZIP, area-weighted from CHAAs (run in GraphDB after loading)
+
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+SELECT ?zip ?period (SUM(?val * ?w) / SUM(?w) AS ?weightedRate)
+WHERE {
+  ?ov a aqh:AreaOverlap ; aqh:zipArea ?z ; aqh:healthArea ?chaa ; aqh:shareOfZipArea ?w .
+  ?z aqh:zipCode ?zip .
+  ?rec a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ;
+       aqh:measureValue ?val ; aqh:reportingPeriod ?period .
+  FILTER(?zip = "85015")
+}
+GROUP BY ?zip ?period
+ORDER BY ?period

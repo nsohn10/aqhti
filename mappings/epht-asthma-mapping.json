@@ -1,0 +1,718 @@
+{
+  "baseIRI": "http://example.org/aqhti/resource/",
+  "namespaces": {
+    "aqh": "http://example.org/aqhti/ontology#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#"
+  },
+  "subjectMappings": [
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Measure"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"health/\" + value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"GeogID\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"Year\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"Month\"].value.toString().replace(/\\.0$/, \"\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "HealthOutcomeRecord"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "forArea"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "GeogID"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "if(value.toString().replace(/\\.0$/, \"\") == \"ALL\", \"state/04\", \"chaa/\" + value.toString().replace(/\\.0$/, \"\"))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "hasMeasure"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Measure"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"measure/\" + value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "measureValue"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "decimal"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Value"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "reportingYear"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "gYear"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Year"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "reportingMonth"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Month"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "reportingPeriod"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "gYearMonth"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Year"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\") + \"-\" + if(length(cells[\"Month\"].value.toString().replace(/\\.0$/, \"\")) == 1, \"0\" + cells[\"Month\"].value.toString().replace(/\\.0$/, \"\"), cells[\"Month\"].value.toString().replace(/\\.0$/, \"\"))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "retrievedAt"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "dateTime"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "ts"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "fromSource"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "constant",
+                "constant": "AZ_EPHT"
+              },
+              "transformation": {
+                "language": "prefix",
+                "expression": "aqh"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "GeogID"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "if(value.toString().replace(/\\.0$/, \"\") == \"ALL\", \"state/04\", \"chaa/\" + value.toString().replace(/\\.0$/, \"\"))"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "column",
+            "columnName": "GeogID"
+          },
+          "transformation": {
+            "language": "grel",
+            "expression": "if(value.toString().replace(/\\.0$/, \"\") == \"ALL\", \"http://example.org/aqhti/ontology#State\", \"http://example.org/aqhti/ontology#CommunityHealthAnalysisArea\")"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "NAME"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "areaCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "GeogID"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Measure"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"measure/\" + value.toString().replace(/\\.0$/, \"\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "HealthMeasure"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "measureName"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "measureCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Measure"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "measureOf"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Indicator"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"indicator/\" + value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "isAgeAdjusted"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "boolean"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "constant",
+                "constant": "true"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "ratePerPopulation"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "constant",
+                "constant": "10000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Indicator"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"indicator/\" + value.toString().replace(/\\.0$/, \"\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "HealthIndicator"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "indicatorName"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "indicatorCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Indicator"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "inContentArea"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Domain"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"content/\" + value"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Domain"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"content/\" + value"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "ContentArea"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "contentAreaName"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "domainCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Domain"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

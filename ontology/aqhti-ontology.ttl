@@ -1,0 +1,410 @@
+@prefix aqh:     <http://example.org/aqhti/ontology#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix sosa:    <http://www.w3.org/ns/sosa/> .
+@prefix geo:     <http://www.opengis.net/ont/geosparql#> .
+@prefix unit:    <http://qudt.org/vocab/unit/> .
+@prefix kwg-ont: <http://stko-kwg.geog.ucsb.edu/lod/ontology/> .
+@prefix kwgr:    <http://stko-kwg.geog.ucsb.edu/lod/resource/> .
+@prefix time:    <http://www.w3.org/2006/time#> .
+
+#################################################################
+#  Air Quality Health Trend Indicator (AQHTI) Ontology
+#  Aligned with KnowWhereGraph (kwg-ont:) and W3C SOSA (sosa:).
+#  Alignment is by subclass / subproperty axioms only: data written with
+#  aqh: terms is also visible as KWG Regions + sfWithin and as SOSA
+#  Observations once a reasoner (e.g. GraphDB rdfsplus) is on.
+#  Sources: EPA AirData (daily AQI + daily criteria-pollutant
+#  summaries, Maricopa County) and the Arizona Environmental Public
+#  Health Tracking (EPHT) Network (asthma ED-visit rates).
+#
+#  Instance IRI conventions (use these in Ontotext Refine mappings):
+#    site       http://example.org/aqhti/resource/site/{SS}-{CCC}-{NNNN}   e.g. site/04-013-0019
+#    monitor    .../monitor/{SS}-{CCC}-{NNNN}-{ParamCode}-{POC}
+#    pollutant  .../pollutant/{ParamCode}  (also aqh:PM10 etc. below)
+#    obs        .../obs/{site}-{ParamCode}-{POC}-{date}-{durationSlug}
+#    aqi        .../aqi/{CBSA Code}-{date}
+#    area       .../chaa/{GeogID}   .../cbsa/{code}   .../county/{SS}{CCC}
+#    health     .../health/{Measure}-{GeogID}-{Year}-{Month}
+#################################################################
+
+<http://example.org/aqhti/ontology>
+    a owl:Ontology ;
+    dcterms:title "Air Quality Health Trend Indicator Ontology"@en ;
+    dcterms:description "Links daily EPA air-quality observations in Maricopa County with Arizona EPHT asthma indicators by place and time. Describes co-occurring patterns; it does not model causation."@en ;
+    owl:versionInfo "0.2" ;
+    rdfs:seeAlso <https://knowwheregraph.org/> , <https://www.w3.org/TR/vocab-ssn/> ;
+    rdfs:seeAlso <https://www.epa.gov/outdoor-air-quality-data> ,
+                 <https://gis.azdhs.gov/ephtexplorer/> .
+
+#################################################################
+#  Geography
+#################################################################
+
+aqh:GeographicArea a owl:Class ;
+    rdfs:subClassOf geo:Feature , kwg-ont:Region , sosa:FeatureOfInterest ;
+    rdfs:label "Geographic area"@en .
+
+aqh:State a owl:Class ;
+    rdfs:subClassOf aqh:GeographicArea ;
+    rdfs:label "State"@en .
+
+aqh:County a owl:Class ;
+    rdfs:subClassOf aqh:GeographicArea , kwg-ont:AdminRegion_3 ;   # KWG: counties, parishes, boroughs
+    rdfs:label "County"@en .
+
+aqh:City a owl:Class ;
+    rdfs:subClassOf aqh:GeographicArea ;
+    rdfs:label "City"@en .
+
+aqh:CoreBasedStatisticalArea a owl:Class ;
+    rdfs:subClassOf aqh:GeographicArea ;
+    rdfs:label "Core-based statistical area (CBSA)"@en ;
+    skos:example "Phoenix-Mesa-Scottsdale, AZ (38060)" .
+
+aqh:CommunityHealthAnalysisArea a owl:Class ;
+    rdfs:subClassOf aqh:GeographicArea ;
+    rdfs:label "Community Health Analysis Area (CHAA)"@en ;
+    rdfs:comment "Sub-county reporting unit used by Arizona EPHT (GeogID 1-126). GeogID 'ALL' is the statewide benchmark and is typed aqh:State instead."@en .
+
+aqh:locatedIn a owl:ObjectProperty , owl:TransitiveProperty ;
+    rdfs:label "located in"@en ;
+    rdfs:subPropertyOf kwg-ont:sfWithin ;
+    rdfs:comment "Spatial containment; specialises KnowWhereGraph's kwg-ont:sfWithin."@en ;
+    rdfs:domain geo:Feature ;
+    rdfs:range aqh:GeographicArea .
+
+aqh:areaCode a owl:DatatypeProperty ;
+    rdfs:label "area code"@en ;
+    rdfs:comment "Source identifier: EPHT GeogID, CBSA code, or state+county FIPS."@en ;
+    rdfs:domain aqh:GeographicArea ;
+    rdfs:range xsd:string .
+
+#################################################################
+#  Monitoring infrastructure (aligned with SOSA)
+#################################################################
+
+aqh:MonitoringSite a owl:Class ;
+    rdfs:subClassOf sosa:Platform , sosa:FeatureOfInterest , geo:Feature ;
+    rdfs:label "Air monitoring site"@en ;
+    rdfs:comment "An EPA AQS site, identified by state code, county code and site number."@en .
+
+aqh:Monitor a owl:Class ;
+    rdfs:subClassOf sosa:Sensor ;
+    rdfs:label "Monitor"@en ;
+    rdfs:comment "One instrument at a site for one parameter, distinguished by its POC (parameter occurrence code)."@en .
+
+aqh:aqsSiteId a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "AQS site ID"@en ;
+    rdfs:domain aqh:MonitoringSite ;
+    rdfs:range xsd:string ;
+    skos:example "04-013-0019" .
+
+aqh:siteName a owl:DatatypeProperty ;
+    rdfs:subPropertyOf rdfs:label ;
+    rdfs:domain aqh:MonitoringSite ;
+    rdfs:range xsd:string .
+
+aqh:address a owl:DatatypeProperty ;
+    rdfs:domain aqh:MonitoringSite ;
+    rdfs:range xsd:string .
+
+aqh:latitude a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain aqh:MonitoringSite ;
+    rdfs:range xsd:decimal .
+
+aqh:longitude a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:domain aqh:MonitoringSite ;
+    rdfs:range xsd:decimal .
+
+aqh:datum a owl:DatatypeProperty ;
+    rdfs:domain aqh:MonitoringSite ;
+    rdfs:range xsd:string ;
+    skos:example "NAD83" .
+
+aqh:poc a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "parameter occurrence code"@en ;
+    rdfs:domain aqh:Monitor ;
+    rdfs:range xsd:integer .
+
+aqh:methodCode a owl:DatatypeProperty ;
+    rdfs:domain aqh:Monitor ;
+    rdfs:range xsd:string .
+
+aqh:methodName a owl:DatatypeProperty ;
+    rdfs:domain aqh:Monitor ;
+    rdfs:range xsd:string .
+
+aqh:measures a owl:ObjectProperty ;
+    rdfs:subPropertyOf sosa:observes ;
+    rdfs:domain aqh:Monitor ;
+    rdfs:range aqh:Pollutant .
+
+# Inverse of sosa:isHostedBy is sosa:hosts; Monitor sosa:isHostedBy MonitoringSite.
+
+#################################################################
+#  Pollutants and standards
+#################################################################
+
+aqh:Pollutant a owl:Class ;
+    rdfs:subClassOf sosa:ObservableProperty ;
+    rdfs:label "Criteria pollutant"@en .
+
+aqh:parameterCode a owl:DatatypeProperty ;
+    rdfs:domain aqh:Pollutant ;
+    rdfs:range xsd:string .
+
+aqh:PM10  a aqh:Pollutant ; rdfs:label "PM10"@en ;  skos:altLabel "PM10 Total 0-10um STP" ; aqh:parameterCode "81102" .
+aqh:PM2_5 a aqh:Pollutant ; rdfs:label "PM2.5"@en ; skos:altLabel "PM2.5 - Local Conditions" ; aqh:parameterCode "88101" .
+aqh:Ozone a aqh:Pollutant ; rdfs:label "Ozone"@en ; aqh:parameterCode "44201" .
+aqh:NO2   a aqh:Pollutant ; rdfs:label "NO2"@en ;   skos:altLabel "Nitrogen dioxide (NO2)" ; aqh:parameterCode "42602" .
+aqh:SO2   a aqh:Pollutant ; rdfs:label "SO2"@en ;   skos:altLabel "Sulfur dioxide" ; aqh:parameterCode "42401" .
+aqh:CO    a aqh:Pollutant ; rdfs:label "CO"@en ;    skos:altLabel "Carbon monoxide" ; aqh:parameterCode "42101" .
+
+aqh:PollutantStandard a owl:Class ;
+    rdfs:label "Pollutant standard (NAAQS)"@en .
+
+aqh:forPollutant a owl:ObjectProperty ;
+    rdfs:domain aqh:PollutantStandard ;
+    rdfs:range aqh:Pollutant .
+
+aqh:PM10_24hr_2006   a aqh:PollutantStandard ; rdfs:label "PM10 24-hour 2006" ; aqh:forPollutant aqh:PM10 .
+aqh:Ozone_8hr_2015   a aqh:PollutantStandard ; rdfs:label "Ozone 8-hour 2015" ; aqh:forPollutant aqh:Ozone .
+aqh:NO2_1hr_2010     a aqh:PollutantStandard ; rdfs:label "NO2 1-hour 2010" ;   aqh:forPollutant aqh:NO2 .
+aqh:SO2_1hr_2010     a aqh:PollutantStandard ; rdfs:label "SO2 1-hour 2010" ;   aqh:forPollutant aqh:SO2 .
+aqh:SO2_3hr_1971     a aqh:PollutantStandard ; rdfs:label "SO2 3-hour 1971" ;   aqh:forPollutant aqh:SO2 .
+
+#################################################################
+#  Daily pollutant observations (one row of a Daily_*_Level file)
+#################################################################
+
+aqh:DailyPollutantObservation a owl:Class ;
+    rdfs:subClassOf sosa:Observation ;
+    rdfs:label "Daily pollutant observation"@en ;
+    rdfs:comment "Daily summary from one monitor for one sample duration. Link with sosa:madeBySensor (Monitor), sosa:observedProperty (Pollutant), sosa:hasFeatureOfInterest (MonitoringSite)."@en .
+
+aqh:observationDate a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:label "observation date (local)"@en ;
+    rdfs:range xsd:date .
+
+aqh:sampleDuration a owl:DatatypeProperty ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:string ;
+    skos:example "1 HOUR" , "8-HR RUN AVG BEGIN HOUR" , "24-HR BLK AVG" .
+
+aqh:underStandard a owl:ObjectProperty ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range aqh:PollutantStandard .
+
+aqh:arithmeticMean a owl:DatatypeProperty ;
+    rdfs:subPropertyOf sosa:hasSimpleResult ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:decimal .
+
+aqh:firstMaxValue a owl:DatatypeProperty ;
+    rdfs:label "1st max value"@en ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:decimal .
+
+aqh:firstMaxHour a owl:DatatypeProperty ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:integer .
+
+aqh:observationCount a owl:DatatypeProperty ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:integer .
+
+aqh:observationPercent a owl:DatatypeProperty ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:decimal .
+
+aqh:unitOfMeasure a owl:ObjectProperty ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:comment "QUDT unit: unit:PPM (ozone), unit:PPB (NO2, SO2), unit:MicroGM-PER-M3 (PM10)."@en .
+
+aqh:eventType a owl:DatatypeProperty ;
+    rdfs:comment "Exceptional-event flag: None, Included, Excluded."@en ;
+    rdfs:domain aqh:DailyPollutantObservation ;
+    rdfs:range xsd:string .
+
+aqh:aqiValue a owl:DatatypeProperty ;
+    rdfs:label "AQI value"@en ;
+    rdfs:comment "Result of a aqh:DailyAQIRecord. Also appears on pollutant observations as a derived sub-index, so it is not declared a sub-property of sosa:hasSimpleResult."@en ;
+    rdfs:range xsd:integer .
+
+aqh:dateOfLastChange a owl:DatatypeProperty ;
+    rdfs:range xsd:date .
+
+#################################################################
+#  Daily area-level AQI (Daily_AQI_Level file)
+#################################################################
+
+aqh:DailyAQIRecord a owl:Class ;
+    rdfs:subClassOf sosa:Observation ,
+        [ a owl:Restriction ; owl:onProperty sosa:observedProperty ; owl:hasValue aqh:AirQualityIndex ] ;
+    rdfs:label "Daily AQI record"@en ;
+    rdfs:comment "EPA's daily AQI for a CBSA: the highest pollutant AQI among the area's sites that day."@en .
+
+aqh:forArea a owl:ObjectProperty ;
+    rdfs:label "for area"@en ;
+    rdfs:subPropertyOf sosa:hasFeatureOfInterest ;
+    rdfs:range aqh:GeographicArea .
+
+aqh:hasAQICategory a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:range aqh:AQICategory .
+
+aqh:definingPollutant a owl:ObjectProperty ;
+    rdfs:domain aqh:DailyAQIRecord ;
+    rdfs:range aqh:Pollutant .
+
+aqh:definingSite a owl:ObjectProperty ;
+    rdfs:domain aqh:DailyAQIRecord ;
+    rdfs:range aqh:MonitoringSite .
+
+aqh:numberOfSitesReporting a owl:DatatypeProperty ;
+    rdfs:domain aqh:DailyAQIRecord ;
+    rdfs:range xsd:integer .
+
+aqh:AirQualityIndex a sosa:ObservableProperty ;
+    rdfs:label "Air Quality Index"@en ;
+    rdfs:comment "EPA daily AQI: the highest pollutant sub-index in the area that day. Result is aqh:aqiValue."@en .
+
+aqh:AQICategory a owl:Class ;
+    rdfs:label "AQI category"@en ;
+    owl:equivalentClass [ a owl:Class ;
+        owl:oneOf ( aqh:Good aqh:Moderate aqh:UnhealthyForSensitiveGroups
+                    aqh:Unhealthy aqh:VeryUnhealthy aqh:Hazardous ) ] .
+
+aqh:aqiLowerBound a owl:DatatypeProperty ; rdfs:domain aqh:AQICategory ; rdfs:range xsd:integer .
+aqh:aqiUpperBound a owl:DatatypeProperty ; rdfs:domain aqh:AQICategory ; rdfs:range xsd:integer .
+aqh:severityRank  a owl:DatatypeProperty ; rdfs:domain aqh:AQICategory ; rdfs:range xsd:integer .
+
+aqh:Good a aqh:AQICategory ; rdfs:label "Good" ;
+    aqh:aqiLowerBound 0 ; aqh:aqiUpperBound 50 ; aqh:severityRank 1 .
+aqh:Moderate a aqh:AQICategory ; rdfs:label "Moderate" ;
+    aqh:aqiLowerBound 51 ; aqh:aqiUpperBound 100 ; aqh:severityRank 2 .
+aqh:UnhealthyForSensitiveGroups a aqh:AQICategory ; rdfs:label "Unhealthy for Sensitive Groups" ;
+    aqh:aqiLowerBound 101 ; aqh:aqiUpperBound 150 ; aqh:severityRank 3 .
+aqh:Unhealthy a aqh:AQICategory ; rdfs:label "Unhealthy" ;
+    aqh:aqiLowerBound 151 ; aqh:aqiUpperBound 200 ; aqh:severityRank 4 .
+aqh:VeryUnhealthy a aqh:AQICategory ; rdfs:label "Very Unhealthy" ;
+    aqh:aqiLowerBound 201 ; aqh:aqiUpperBound 300 ; aqh:severityRank 5 .
+aqh:Hazardous a aqh:AQICategory ; rdfs:label "Hazardous" ;
+    aqh:aqiLowerBound 301 ; aqh:severityRank 6 ;
+    rdfs:comment "No upper bound; the data contains values above 500."@en .
+
+[] a owl:AllDifferent ;
+   owl:distinctMembers ( aqh:Good aqh:Moderate aqh:UnhealthyForSensitiveGroups
+                         aqh:Unhealthy aqh:VeryUnhealthy aqh:Hazardous ) .
+
+#################################################################
+#  Health indicators (Arizona EPHT)
+#################################################################
+
+aqh:HealthIndicator a owl:Class ;
+    rdfs:label "Health indicator"@en ;
+    rdfs:comment "EPHT indicator, e.g. 'Emergency department visits for asthma' (Indicator 90)."@en .
+
+aqh:HealthMeasure a owl:Class ;
+    rdfs:subClassOf sosa:ObservableProperty ;
+    rdfs:label "Health measure"@en ;
+    rdfs:comment "Specific statistic for an indicator, e.g. Measure 437: age-adjusted ED-visit rate per 10,000."@en .
+
+aqh:ContentArea a owl:Class ;
+    rdfs:label "Content area"@en ;
+    skos:example "Asthma" .
+
+aqh:indicatorCode a owl:DatatypeProperty ; rdfs:domain aqh:HealthIndicator ; rdfs:range xsd:string .
+aqh:measureCode   a owl:DatatypeProperty ; rdfs:domain aqh:HealthMeasure   ; rdfs:range xsd:string .
+aqh:domainCode    a owl:DatatypeProperty ; rdfs:domain aqh:ContentArea     ; rdfs:range xsd:string .
+
+aqh:measureOf a owl:ObjectProperty ;
+    rdfs:domain aqh:HealthMeasure ;
+    rdfs:range aqh:HealthIndicator .
+
+aqh:inContentArea a owl:ObjectProperty ;
+    rdfs:domain aqh:HealthIndicator ;
+    rdfs:range aqh:ContentArea .
+
+aqh:ratePerPopulation a owl:DatatypeProperty ;
+    rdfs:domain aqh:HealthMeasure ;
+    rdfs:range xsd:integer ;
+    skos:example 10000 .
+
+aqh:isAgeAdjusted a owl:DatatypeProperty ;
+    rdfs:domain aqh:HealthMeasure ;
+    rdfs:range xsd:boolean .
+
+aqh:HealthOutcomeRecord a owl:Class ;
+    rdfs:subClassOf sosa:Observation ;
+    rdfs:label "Health outcome record"@en ;
+    rdfs:comment "One measure value for one area and one month (one row of the EPHT export)."@en .
+
+aqh:hasMeasure a owl:ObjectProperty , owl:FunctionalProperty ;
+    rdfs:subPropertyOf sosa:observedProperty ;
+    rdfs:domain aqh:HealthOutcomeRecord ;
+    rdfs:range aqh:HealthMeasure .
+
+aqh:measureValue a owl:DatatypeProperty , owl:FunctionalProperty ;
+    rdfs:subPropertyOf sosa:hasSimpleResult ;
+    rdfs:domain aqh:HealthOutcomeRecord ;
+    rdfs:range xsd:decimal .
+
+aqh:reportingYear a owl:DatatypeProperty ;
+    rdfs:range xsd:gYear .
+
+aqh:reportingMonth a owl:DatatypeProperty ;
+    rdfs:range xsd:integer .
+
+aqh:reportingPeriod a owl:DatatypeProperty ;
+    rdfs:comment "Year-month key for joins with aggregated air data."@en ;
+    rdfs:range xsd:gYearMonth .
+
+aqh:retrievedAt a owl:DatatypeProperty ;
+    rdfs:range xsd:dateTime .
+
+#################################################################
+#  Provenance and trend summaries
+#################################################################
+
+aqh:DataSource a owl:Class ;
+    rdfs:label "Data source"@en .
+
+aqh:fromSource a owl:ObjectProperty ;
+    rdfs:range aqh:DataSource ;
+    rdfs:subPropertyOf dcterms:source .
+
+aqh:EPA_AirData a aqh:DataSource ;
+    rdfs:label "EPA AirData"@en ;
+    rdfs:seeAlso <https://www.epa.gov/outdoor-air-quality-data> .
+
+aqh:AZ_EPHT a aqh:DataSource ;
+    rdfs:label "Arizona Environmental Public Health Tracking Network"@en ;
+    rdfs:seeAlso <https://gis.azdhs.gov/ephtexplorer/> .
+
+aqh:MonthlyAirQualitySummary a owl:Class ;
+    rdfs:subClassOf sosa:ObservationCollection ;
+    rdfs:label "Monthly air-quality summary"@en ;
+    rdfs:comment "Derived from daily records with a SPARQL CONSTRUCT, so it can sit next to monthly EPHT records for the same area and period."@en .
+
+aqh:meanAQI            a owl:DatatypeProperty ; rdfs:domain aqh:MonthlyAirQualitySummary ; rdfs:range xsd:decimal .
+aqh:maxAQI             a owl:DatatypeProperty ; rdfs:domain aqh:MonthlyAirQualitySummary ; rdfs:range xsd:integer .
+aqh:unhealthyDayCount  a owl:DatatypeProperty ; rdfs:domain aqh:MonthlyAirQualitySummary ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "Days with AQI category rank 3 (USG) or higher."@en .
+aqh:summarizes a owl:ObjectProperty ;
+    rdfs:subPropertyOf sosa:hasMember ;
+    rdfs:domain aqh:MonthlyAirQualitySummary ;
+    rdfs:range aqh:DailyAQIRecord .
+
+#################################################################
+#  Linking to KnowWhereGraph places
+#  Instance links go in a separate file (kwg-links.ttl), e.g.
+#    <http://example.org/aqhti/resource/county/04013> owl:sameAs kwgr:<Maricopa County IRI> .
+#    <http://example.org/aqhti/resource/site/04-013-0019> kwg-ont:sfWithin kwgr:<S2 level-13 cell IRI> .
+#  Look the KWG IRIs up on the KWG SPARQL endpoint rather than constructing them.
+#################################################################

@@ -1,0 +1,126 @@
+# AQHTI: Air Quality Health Trend Indicator
+
+A knowledge graph and web dashboard that compare daily EPA air-quality data for Maricopa County (AQI, PM10, ozone, NO₂, SO₂) with monthly Arizona asthma emergency-department visit rates. You pick a region (all of Maricopa, a city, or one of 51 health areas), the pollutants and a period. The dashboard then shows how closely each pollutant tracks asthma, including correlation, seasonality and lag, with maps and daily calendars. It uses only the monitors inside the region you choose. Every chart can show the SPARQL query behind it.
+
+The project describes patterns that occur together. It doesn't claim that pollution causes the asthma rates.
+
+<!-- Add a screenshot: docs/dashboard.png -->
+
+## Architecture
+
+```
+EPA AirData CSVs ─┐
+                  ├─► Ontotext Refine ─► RDF (Turtle) ─► GraphDB (repo AQHTI) ─► serve_dashboard.py ─► dashboard (Leaflet + Chart.js)
+AZ EPHT asthma  ──┘     (mappings/)                         (graphdb/)              (app/)
+                         ▲
+                  OWL ontology (ontology/)
+```
+
+- **Ontology:** OWL 2, aligned with W3C SOSA (sensor observations) and GeoSPARQL (places and geometry). The main classes are `MonitoringSite`, `Monitor`, `DailyPollutantObservation`, `DailyAQIRecord`, `AQICategory`, `HealthOutcomeRecord` and `CommunityHealthAnalysisArea`. Each record carries `aqh:fromSource` for provenance.
+- **Store:** GraphDB, using the `rdfsplus-optimized` ruleset so subclass and subproperty inference works. For example, a query for `sosa:Observation` also returns every daily pollutant observation.
+- **App:** a single HTML page. `serve_dashboard.py` serves the page and forwards its read-only SPARQL queries to GraphDB. SPARQL updates are refused.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `ontology/` | `aqhti-ontology.ttl` |
+| `mappings/` | Ontotext Refine mappings: SPARQL CONSTRUCT queries (`*.rq`) and RDF Mapper JSON |
+| `graphdb/` | `repo-config.ttl` and `init_graphdb.sh`, which creates the repository and loads the data |
+| `app/` | The dashboard page, `serve_dashboard.py` and `chaa_boundaries.geojson` (the 51 Maricopa health-area outlines) |
+| `tools/` | `get_chaa_boundaries.py` downloads the health-area boundaries from ADHS; `embed_boundaries.py` builds them into the page |
+| `queries/` | Trend queries to run in the GraphDB SPARQL tab |
+| `deploy/` | AWS EC2 scripts: launch, deploy, teardown |
+| `data/` | Source CSVs (`raw/`) and the generated RDF (`ttl/`). See `data/README.md` |
+| `docker-compose.yml` | Local GraphDB, plus optional Ontotext Refine |
+
+## Run it locally
+
+### Requirements
+- Docker Desktop, with at least 4 GB of memory allocated
+- Python 3.9 or later (standard library only)
+- `curl` and `bash`, which macOS and Linux already have
+- The data, which is already in `data/ttl/`, ready to load. Step 0 is only needed to rebuild it.
+
+### 0. (Optional) Rebuild the RDF from the CSVs
+1. The cleaned source CSVs are in `data/raw/`; their sources are listed in [`data/README.md`](data/README.md).
+2. Start Refine: `docker compose --profile refine up -d`, then open http://localhost:7333.
+3. Create one project per file. **Untick "Parse cell text into numbers"**, or codes like `04-013-0019` lose their leading zeros.
+4. Open the project's RDF Mapper and import the matching JSON from `mappings/`. Alternatively, run the matching CONSTRUCT query from `mappings/refine-mappings.rq` in the project's SPARQL tab, after replacing `PROJECT_ID`.
+5. Export each project as Turtle into `data/ttl/`.
+
+### 1. Start GraphDB
+```bash
+docker compose up -d graphdb
+```
+Wait about 30 seconds, then check that http://localhost:7200 opens the GraphDB Workbench.
+
+### 2. Create the repository and load the data
+```bash
+./graphdb/init_graphdb.sh data/ttl
+```
+This creates the `AQHTI` repository from `graphdb/repo-config.ttl`, loads `ontology/aqhti-ontology.ttl`, and then loads every `.ttl` in `data/ttl/`. Each file goes into its own named graph, so re-running the script replaces data instead of duplicating it. It ends by printing record counts.
+
+- `./graphdb/init_graphdb.sh data/ttl --reset` deletes the repository and starts over. It asks you to type the repository name to confirm.
+- `REPO=AQHTI_TEST ./graphdb/init_graphdb.sh data/ttl` loads into a different repository.
+
+### 3. Start the dashboard
+```bash
+python3 app/serve_dashboard.py
+```
+Open **http://localhost:8000**. The page connects to the `AQHTI` repository by itself; for another repository, use `http://localhost:8000/?repo=NAME`. When it's connected, the top right of the page reads "Live from GraphDB · 51 health areas · 31 monitors".
+
+Queries go back through `serve_dashboard.py`, so GraphDB needs no CORS setup. The server makes only two files reachable, the page and `chaa_boundaries.geojson`, and it refuses SPARQL updates.
+
+You can also open `app/aqhti-dashboard.html` straight from disk. It then queries `http://localhost:7200` directly, which works because `docker-compose.yml` turns on CORS in GraphDB. In that case the map boundaries come from the online ADHS layer instead of the local file.
+
+### 4. Explore with SPARQL (optional)
+In the Workbench (http://localhost:7200 → SPARQL), choose the `AQHTI` repository and run the queries in `queries/trend-queries.rq`. The SPARQL tab can chart SELECT results.
+
+### Stop
+```bash
+docker compose down        # stops GraphDB and keeps the data volume
+docker compose down -v     # also deletes the loaded data
+```
+
+### Troubleshooting
+| Symptom | Fix |
+|---|---|
+| `GraphDB isn't answering at http://localhost:7200` | It's still starting. Check `docker logs aqhti-graphdb`. |
+| GraphDB exits while loading the large pollutant files | Give Docker more memory, or raise `GDB_JAVA_OPTS` in `docker-compose.yml` |
+| `NetworkError when attempting to fetch resource` | The page can't reach the endpoint. Open http://localhost:8000 with `serve_dashboard.py` running. If you opened the file from disk, recreate GraphDB with `docker compose up -d --force-recreate graphdb` so its CORS setting takes effect |
+| The dashboard shows `HTTP 502` | GraphDB isn't running, or `--graphdb` points to the wrong address |
+| The dashboard shows `HTTP 404` from GraphDB | The repository name in the page doesn't match the one you loaded (`AQHTI`) |
+| Record counts are 0 | The `.ttl` files were exported with a different namespace than `http://example.org/aqhti/` |
+| The map has no area outlines | Make sure `app/chaa_boundaries.geojson` is there. To refresh it: `python3 tools/get_chaa_boundaries.py --maricopa-only`, then move the file into `app/` |
+| The charts or map are blank but the numbers show | The page loads Chart.js and Leaflet from cdnjs.cloudflare.com, so it needs internet access |
+
+## Deploy to AWS EC2
+
+Everything runs on one instance: GraphDB in Docker, `serve_dashboard.py` as a systemd service, and nginx on port 80. GraphDB and the dashboard server listen only on the instance itself. The security group allows SSH and HTTP from your current IP only.
+
+Requirements: the AWS CLI, configured with `aws configure`.
+
+```bash
+aws sts get-caller-identity     # confirm the account
+./deploy/launch_ec2.sh          # t3.small in us-east-2; creates key pair, security group, instance
+./deploy/deploy.sh data/ttl     # copy app + data, install, load GraphDB
+```
+Open the URL the script prints.
+
+- **Options:** `INSTANCE_TYPE=t3.medium ./deploy/launch_ec2.sh` or `REGION=us-west-2 ./deploy/launch_ec2.sh`. `setup_server.sh` sizes the GraphDB heap from the instance's RAM. If GraphDB gets killed while loading, use t3.medium.
+- **Updates:** re-run `./deploy/deploy.sh data/ttl`. Add `--no-load` when only the page or the server changed.
+- **If your IP changes:** add the new IP to the security group. Its ID is in `deploy/.aqhti-instance`.
+- **Logs on the instance** (`ssh -i <key> ec2-user@<ip>`): `sudo docker logs graphdb`, `sudo journalctl -u aqhti-dashboard`, `sudo tail /var/log/nginx/error.log`
+- **Tear down:** `./deploy/teardown.sh` terminates the instance and its data, after you type the instance ID to confirm. `--all` also deletes the security group.
+
+The SSH key is saved to `~/.ssh/aqhti-key.pem`, outside this repo.
+
+## Data and limitations
+- **Sources:** EPA AirData daily summaries (2020–2025) and the Arizona Environmental Public Health Tracking Network (asthma ED visits, monthly, 2015–2020). See [`data/README.md`](data/README.md).
+- **Overlap:** only 2020 is covered by both datasets, so the cross-dataset comparisons are limited to that year.
+- **Missing sites:** the daily AQI file names some defining sites in Pinal County, and PM2.5 drives the AQI on some days. The pollutant files cover Maricopa County only and have no PM2.5, so those sites have no matching observations.
+- **Namespace:** the IRIs use the placeholder `http://example.org/aqhti/`.
+
+## Team
+SER 531 Semantic Web Engineering, Arizona State University. <!-- Add team members -->

@@ -1,0 +1,1255 @@
+{
+  "baseIRI": "http://example.org/aqhti/resource/",
+  "namespaces": {
+    "aqh": "http://example.org/aqhti/ontology#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "sosa": "http://www.w3.org/ns/sosa/",
+    "geo": "http://www.opengis.net/ont/geosparql#"
+  },
+  "subjectMappings": [
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Date Local"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"obs/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4)) + \"-\" + cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"POC\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"Date Local\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"Sample Duration\"].value.toString().replace(/\\.0$/, \"\").replace(/[^A-Za-z0-9]+/, \"_\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "DailyPollutantObservation"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "madeBySensor"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "sosa"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "POC"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"monitor/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4)) + \"-\" + cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"POC\"].value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "observedProperty"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "sosa"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Parameter Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"81102\", \"http://example.org/aqhti/ontology#PM10\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"44201\", \"http://example.org/aqhti/ontology#Ozone\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"42602\", \"http://example.org/aqhti/ontology#NO2\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"42401\", \"http://example.org/aqhti/ontology#SO2\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"88101\", \"http://example.org/aqhti/ontology#PM2_5\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"42101\", \"http://example.org/aqhti/ontology#CO\", \"pollutant/\" + cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\")))))))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "hasFeatureOfInterest"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "sosa"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Site Num"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"site/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "observationDate"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "date"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Date Local"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "sampleDuration"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Sample Duration"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "underStandard"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Pollutant Standard"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"http://example.org/aqhti/ontology#\" + cells[\"Pollutant Standard\"].value.toString().replace(/\\.0$/, \"\").replace(\"-hour\", \"hr\").replace(\" \", \"_\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "arithmeticMean"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "decimal"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Arithmetic Mean"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString()"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "firstMaxValue"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "decimal"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "1st Max Value"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString()"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "firstMaxHour"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "1st Max Hour"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "observationCount"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Observation Count"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "observationPercent"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "decimal"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Observation Percent"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString()"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "aqiValue"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "AQI"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "unitOfMeasure"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Units of Measure"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "if(value.startsWith(\"Parts per million\"), \"http://qudt.org/vocab/unit/PPM\", if(value.startsWith(\"Parts per billion\"), \"http://qudt.org/vocab/unit/PPB\", if(value.startsWith(\"Micrograms/cubic meter\"), \"http://qudt.org/vocab/unit/MicroGM-PER-M3\", value)))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "eventType"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Event Type"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "dateOfLastChange"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "date"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Date of Last Change"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "fromSource"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "constant",
+                "constant": "EPA_AirData"
+              },
+              "transformation": {
+                "language": "prefix",
+                "expression": "aqh"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "POC"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"monitor/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4)) + \"-\" + cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + cells[\"POC\"].value.toString().replace(/\\.0$/, \"\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "Monitor"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "isHostedBy"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "sosa"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Site Num"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"site/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "measures"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Parameter Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"81102\", \"http://example.org/aqhti/ontology#PM10\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"44201\", \"http://example.org/aqhti/ontology#Ozone\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"42602\", \"http://example.org/aqhti/ontology#NO2\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"42401\", \"http://example.org/aqhti/ontology#SO2\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"88101\", \"http://example.org/aqhti/ontology#PM2_5\", if(cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\") == \"42101\", \"http://example.org/aqhti/ontology#CO\", \"pollutant/\" + cells[\"Parameter Code\"].value.toString().replace(/\\.0$/, \"\")))))))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "poc"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "POC"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "methodCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Method Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "methodName"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Method Name"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Site Num"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"site/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4))"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "MonitoringSite"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "aqsSiteId"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Site Num"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "siteName"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Local Site Name"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "address"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Address"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "latitude"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "decimal"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Latitude"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString()"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "longitude"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "decimal"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Longitude"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString()"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "datum"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Datum"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "locatedIn"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "County Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"county/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3))"
+              }
+            },
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "CBSA Name"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"cbsa/\" + cells[\"CBSA Name\"].value.toString().replace(/\\.0$/, \"\").replace(/[^A-Za-z0-9]+/, \"-\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "hasGeometry"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "geo"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri",
+                "typeMappings": [
+                  {
+                    "valueSource": {
+                      "source": "constant",
+                      "constant": "Geometry"
+                    },
+                    "transformation": {
+                      "language": "prefix",
+                      "expression": "geo"
+                    }
+                  }
+                ],
+                "propertyMappings": [
+                  {
+                    "property": {
+                      "valueSource": {
+                        "source": "constant",
+                        "constant": "asWKT"
+                      },
+                      "transformation": {
+                        "language": "prefix",
+                        "expression": "geo"
+                      }
+                    },
+                    "values": [
+                      {
+                        "valueType": {
+                          "type": "datatype_literal",
+                          "datatype": {
+                            "valueSource": {
+                              "source": "constant",
+                              "constant": "wktLiteral"
+                            },
+                            "transformation": {
+                              "language": "prefix",
+                              "expression": "geo"
+                            }
+                          }
+                        },
+                        "valueSource": {
+                          "source": "column",
+                          "columnName": "Latitude"
+                        },
+                        "transformation": {
+                          "language": "grel",
+                          "expression": "\"POINT(\" + cells[\"Longitude\"].value.toString() + \" \" + cells[\"Latitude\"].value.toString() + \")\""
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Site Num"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"site/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + \"-\" + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3)) + \"-\" + with(\"0000\" + cells[\"Site Num\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 4)) + \"/geom\""
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "County Code"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"county/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3))"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "County"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "County Name"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value + \" County\""
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "areaCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "County Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2)) + with(\"0000\" + cells[\"County Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 3))"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "locatedIn"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "State Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"state/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2))"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "State Code"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"state/\" + with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2))"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "State"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "State Name"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "areaCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "State Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "with(\"0000\" + cells[\"State Code\"].value.toString().replace(/\\.0$/, \"\"), s, s.substring(length(s) - 2))"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "CBSA Name"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"cbsa/\" + cells[\"CBSA Name\"].value.toString().replace(/\\.0$/, \"\").replace(/[^A-Za-z0-9]+/, \"-\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "CoreBasedStatisticalArea"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "CBSA Name"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

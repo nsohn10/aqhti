@@ -1,0 +1,14 @@
+# secrets
+*.pem
+*.key
+.env
+
+# EC2 state written by deploy/launch_ec2.sh
+deploy/.aqhti-instance
+
+# local
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.vscode/

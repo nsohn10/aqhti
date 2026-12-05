@@ -1,0 +1,360 @@
+{
+  "baseIRI": "http://example.org/aqhti/resource/",
+  "namespaces": {
+    "aqh": "http://example.org/aqhti/ontology#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "sosa": "http://www.w3.org/ns/sosa/",
+    "geo": "http://www.opengis.net/ont/geosparql#"
+  },
+  "subjectMappings": [
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "Date"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"aqi/\" + cells[\"CBSA Code\"].value.toString().replace(/\\.0$/, \"\") + \"-\" + value.toString().replace(/\\.0$/, \"\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "DailyAQIRecord"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "forArea"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "CBSA"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"cbsa/\" + cells[\"CBSA\"].value.toString().replace(/\\.0$/, \"\").replace(/[^A-Za-z0-9]+/, \"-\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "observationDate"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "date"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Date"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "aqiValue"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "AQI"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "hasAQICategory"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Category"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"http://example.org/aqhti/ontology#\" + value.replace(\" for \", \" For \").replace(\" \", \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "definingPollutant"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Defining Parameter"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"http://example.org/aqhti/ontology#\" + value.replace(\".\", \"_\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "definingSite"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Defining Site"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "\"site/\" + value"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "numberOfSitesReporting"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "datatype_literal",
+                "datatype": {
+                  "valueSource": {
+                    "source": "constant",
+                    "constant": "integer"
+                  },
+                  "transformation": {
+                    "language": "prefix",
+                    "expression": "xsd"
+                  }
+                }
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "Number of Sites Reporting"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "fromSource"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "iri"
+              },
+              "valueSource": {
+                "source": "constant",
+                "constant": "EPA_AirData"
+              },
+              "transformation": {
+                "language": "prefix",
+                "expression": "aqh"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "subject": {
+        "valueSource": {
+          "source": "column",
+          "columnName": "CBSA"
+        },
+        "transformation": {
+          "language": "grel",
+          "expression": "\"cbsa/\" + cells[\"CBSA\"].value.toString().replace(/\\.0$/, \"\").replace(/[^A-Za-z0-9]+/, \"-\")"
+        }
+      },
+      "typeMappings": [
+        {
+          "valueSource": {
+            "source": "constant",
+            "constant": "CoreBasedStatisticalArea"
+          },
+          "transformation": {
+            "language": "prefix",
+            "expression": "aqh"
+          }
+        }
+      ],
+      "propertyMappings": [
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "label"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "rdfs"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "CBSA"
+              }
+            }
+          ]
+        },
+        {
+          "property": {
+            "valueSource": {
+              "source": "constant",
+              "constant": "areaCode"
+            },
+            "transformation": {
+              "language": "prefix",
+              "expression": "aqh"
+            }
+          },
+          "values": [
+            {
+              "valueType": {
+                "type": "literal"
+              },
+              "valueSource": {
+                "source": "column",
+                "columnName": "CBSA Code"
+              },
+              "transformation": {
+                "language": "grel",
+                "expression": "value.toString().replace(/\\.0$/, \"\")"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
