@@ -11,7 +11,7 @@
   --surface-0: #f6f6f4; --surface-1: #ffffff; --border: #e2e2de; --grid: #ececea;
   --text-primary: #191919; --text-secondary: #666666; --accent: #257de0; --error: #b3261e;
   /* fixed colour per entity (never reassigned when series are toggled) */
-  --c-asthma: #f47230; --c-NO2: #257de0; --c-SO2: #00b894; --c-PM10: #f2a600; --c-Ozone: #6a4ce2; --c-AQI: #008a17;
+  --c-asthma: #f47230; --c-NO2: #257de0; --c-SO2: #00b894; --c-PM10: #f2a600; --c-Ozone: #6a4ce2; --c-AQI: #008a17; --c-PM25: #c2185b; --c-AQIA: #0f7d7d;
   --c-other: #9a9a96;
   --pos: #ec4647; --neg: #2370cd;
   --winter: rgba(37,125,224,.07); --summer: rgba(244,114,48,.08);
@@ -21,7 +21,7 @@
     color-scheme: dark;
     --surface-0: #111111; --surface-1: #191919; --border: #303030; --grid: #2a2a2a;
     --text-primary: #efefef; --text-secondary: #9c9c9c; --accent: #338ced; --error: #f2938c;
-    --c-asthma: #e76624; --c-NO2: #338ced; --c-SO2: #00a888; --c-PM10: #d28e05; --c-Ozone: #9887ef; --c-AQI: #0aac23;
+    --c-asthma: #e76624; --c-NO2: #338ced; --c-SO2: #00a888; --c-PM10: #d28e05; --c-Ozone: #9887ef; --c-AQI: #0aac23; --c-PM25: #e0528a; --c-AQIA: #2bb3b3;
     --c-other: #6f6f6f; --pos: #eb6263; --neg: #338ced;
     --winter: rgba(51,140,237,.10); --summer: rgba(231,102,36,.10);
   }
@@ -107,7 +107,7 @@ table.data th[aria-sort]::after { content: " ↕"; opacity: .4; } table.data th[
   <fieldset><legend>Pollution to compare</legend>
     <div class="chips" id="seriesChips"></div>
   </fieldset>
-  <label>Period<select id="basis"><option value="typical">Typical year (all years)</option><option value="2020">2020 only</option></select></label>
+  <label>Period<select id="basis"><option value="overlap">Years with both datasets</option></select></label>
   <label>Asthma vs pollution from<select id="lag"><option value="0">the same month</option><option value="1">1 month earlier</option><option value="2">2 months earlier</option></select></label>
   <label>Other regions<select id="others"><option value="city">Cities</option><option value="chaa">All health areas</option><option value="none">Hide</option></select></label>
   <span id="status" role="status">Loading data from GraphDB…</span>
@@ -158,9 +158,9 @@ table.data th[aria-sort]::after { content: " ↕"; opacity: .4; } table.data th[
     <h2>Reading these charts</h2>
     <ul class="note" style="font-size:13px; line-height:1.55; margin:6px 0 0; padding-left:18px">
       <li><b>Shared pattern, not cause.</b> Winter also brings flu and other respiratory viruses, cooler air and temperature inversions that trap traffic pollution near the ground. Any of these can raise asthma visits and NO2 at the same time.</li>
-      <li><b>Different years.</b> In "Typical year" mode, pollution is averaged over 2020–2025 and asthma over 2015–2020 (the years each dataset covers). "2020 only" uses the one overlapping year, which is also the pandemic year, when ED visits dropped.</li>
+      <li><b>Which years.</b> By default both datasets are limited to the years they share (asthma is published through 2020). "All years" averages each over its own range. 2020 is the pandemic year, when ED visits dropped.</li>
       <li><b>Overall AQI vs individual pollutants.</b> The AQI is the worst pollutant of the day and in Phoenix that is usually summer ozone or dust, so it can hide pollutants that peak in winter.</li>
-      <li><b>Regions.</b> AQI is reported for the whole Phoenix metro area. Pollutant levels use only the monitors inside a region (this needs the health-area boundaries). Where a region has no monitor for a pollutant, that pollutant is left out rather than borrowed from elsewhere. NO2 and SO2 are only measured at a few sites, mostly in Phoenix. Asthma rates are a simple average of the health areas in a region.</li>
+      <li><b>Regions.</b> "Overall AQI (metro)" is EPA's figure for the whole Phoenix metro area. "AQI (health area)" is the daily worst-pollutant AQI from the monitors inside each health area; areas with no monitor use their nearest monitor and are marked as estimated in the note under the chart. Pollutant levels use only the monitors inside a region (this needs the health-area boundaries). Where a region has no monitor for a pollutant, that pollutant is left out rather than borrowed from elsewhere. NO2 and SO2 are only measured at a few sites, mostly in Phoenix. Asthma rates are a simple average of the health areas in a region.</li>
     </ul>
   </section>
 </main>
@@ -182,7 +182,10 @@ const SERIES = [   // fixed order and colour per pollution series
   { key: "SO2", label: "SO2", unit: "ppb", dur: "1 HOUR", dec: 2, on: true },
   { key: "PM10", label: "PM10 (dust)", unit: "µg/m³", dur: "24-HR BLK AVG", dec: 1, on: false },
   { key: "Ozone", label: "Ozone", unit: "ppm", dur: "8-HR RUN AVG BEGIN HOUR", dec: 3, on: false },
-  { key: "AQI", label: "Overall AQI (metro)", unit: "AQI", dur: null, dec: 0, on: true }];
+  { key: "PM25", label: "PM2.5 (fine particles)", unit: "µg/m³", dur: ["24 HOUR", "24-HR BLK AVG"], dec: 1, on: false },
+  { key: "AQIA", label: "AQI (health area)", unit: "AQI", dur: null, dec: 0, on: true },
+  { key: "AQI", label: "Overall AQI (metro)", unit: "AQI", dur: null, dec: 0, on: false }];
+const POLLUTANTS = SERIES.filter(s => s.dur).map(s => s.key);     // monitor-based series
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const SEASONS = [["Winter", [11, 0, 1]], ["Spring", [2, 3, 4]], ["Summer", [5, 6, 7]], ["Fall", [8, 9, 10]]];
 const MARICOPA_CHAA = new Set([...range(29, 69), 71, 72, ...range(74, 81)].map(String));
@@ -193,7 +196,8 @@ const CITY_GROUPS = {
   "Tempe": [71, 72], "Gilbert": [74, 75, 76], "Chandler": [77, 78, 79],
   "Other West Valley": [53, 55, 59, 60, 63, 64],
   "Other North & East Valley": [50, 51, 52, 54, 61, 62, 80, 81] };
-const CHAA_URL = "https://services1.arcgis.com/mpVYz37anSdrK4d8/ArcGIS/rest/services/MMCHAAs/FeatureServer/1/query?where=1%3D1&outFields=CHAA_ID,CHAA,County&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0005&f=geojson";
+// ADHS EPHT health areas, numbered by the same GeogID as the asthma data (not the MMCHAAs layer, which numbers differently)
+const CHAA_URL = "https://gis.azdhs.gov/arcgis/rest/services/EPHT/PCAsEPHT/MapServer/0/query?where=1%3D1&outFields=GeogID,NAME,County&returnGeometry=true&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0005&f=geojson";
 
 /* ---------------- SPARQL */
 const PFX = `PREFIX aqh:  <http://example.org/aqhti/ontology#>
@@ -220,7 +224,7 @@ WHERE {
      sosa:hasFeatureOfInterest ?s ; aqh:arithmeticMean ?v ;
      aqh:sampleDuration ?duration ; aqh:observationDate ?date .
   ?s aqh:aqsSiteId ?id .
-  BIND(REPLACE(STRAFTER(STR(?p), "#"), "_", ".") AS ?pollutant)
+  BIND(REPLACE(STRAFTER(STR(?p), "#"), "_", "") AS ?pollutant)
   BIND(xsd:integer(SUBSTR(STR(?date), 1, 4)) AS ?year)
   BIND(xsd:integer(SUBSTR(STR(?date), 6, 2)) AS ?month)
 }
@@ -234,13 +238,23 @@ WHERE {
   BIND(xsd:integer(SUBSTR(STR(?date), 6, 2)) AS ?month)
 }
 GROUP BY ?year ?month`,
+chaaMonthly: PFX + `
+# Monthly AQI per health area, derived by tools/build_chaa_aqi.py (estimated = nearest-site value)
+SELECT ?code ?year ?month ?meanAQI ?days ?estimated
+WHERE {
+  ?s a aqh:MonthlyAirQualitySummary ; aqh:forArea ?area ; aqh:reportingPeriod ?period ;
+     aqh:meanAQI ?meanAQI ; aqh:dayCount ?days ; aqh:basedOnNearestSite ?estimated .
+  ?area aqh:areaCode ?code .
+  BIND(xsd:integer(SUBSTR(STR(?period), 1, 4)) AS ?year)
+  BIND(xsd:integer(SUBSTR(STR(?period), 6, 2)) AS ?month)
+}`,
 sites: PFX + `
 # Monitoring sites and the pollutants they measure (for picking each region's monitors)
 SELECT DISTINCT ?id ?name ?lat ?lon ?pollutant
 WHERE {
   ?o a aqh:DailyPollutantObservation ; sosa:observedProperty ?p ; sosa:hasFeatureOfInterest ?s .
   ?s aqh:aqsSiteId ?id ; aqh:siteName ?name ; aqh:latitude ?lat ; aqh:longitude ?lon .
-  BIND(REPLACE(STRAFTER(STR(?p), "#"), "_", ".") AS ?pollutant)
+  BIND(REPLACE(STRAFTER(STR(?p), "#"), "_", "") AS ?pollutant)
 }`
 };
 async function sparql(query) {
@@ -272,6 +286,9 @@ function pearson(x, y) {
   let sxy = 0, sxx = 0, syy = 0; p.forEach(([a, b]) => { sxy += (a - mx) * (b - my); sxx += (a - mx) ** 2; syy += (b - my) ** 2; });
   return { r: sxy / Math.sqrt(sxx * syy), n: p.length };
 }
+const inYr = (y, yr) => yr == null || (Array.isArray(yr) ? y >= yr[0] && y <= yr[1] : y === yr);
+const yrLabel = yr => yr == null ? "all years" : Array.isArray(yr) ? (yr[0] === yr[1] ? String(yr[0]) : `${yr[0]}–${yr[1]}`) : String(yr);
+let YEARS = { overlap: null, asthma: [], air: [] };
 const peakM = a => { const f = a.filter(Number.isFinite); return f.length ? MONTHS[a.indexOf(Math.max(...f))] : "–"; };
 const lowM = a => { const f = a.filter(Number.isFinite); return f.length ? MONTHS[a.indexOf(Math.min(...f))] : "–"; };
 const seasonAvg = (a, months) => mean(months.map(m => a[m]));
@@ -284,19 +301,20 @@ function regionList() {
     .map(([n, ids]) => ({ key: "g:" + n, label: n, type: "City", codes: new Set(ids.map(String)) }));
   const allAreas = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1]))
     .map(([c, n]) => ({ key: "c:" + c, label: title(n), type: "Health area", codes: new Set([c]) }));
-  const areas = GEO ? allAreas.filter(g => SERIES.some(sr => sr.key !== "AQI" && !regionSites(g, sr.key).none)) : allAreas;
+  const areas = GEO ? allAreas.filter(g => POLLUTANTS.some(k => !regionSites(g, k).none)) : allAreas;
   return { all: { key: "", label: "Maricopa County", type: "County", codes: null }, cities, areas, hiddenAreas: allAreas.length - areas.length };
 }
 function currentRegion() {
   const v = $("region").value, L = regionList();
   return v === "" ? L.all : [...L.cities, ...L.areas].find(g => g.key === v) || L.all;
 }
-const SHORT = { NO2: "NO2", SO2: "SO2", PM10: "PM10", Ozone: "O3" };
+const SHORT = { NO2: "NO2", SO2: "SO2", PM10: "PM10", Ozone: "O3", PM25: "PM2.5" };
+const nm = k => ({ AQI: "Metro AQI", AQIA: "Area AQI" })[k] || SHORT[k] || k;
 function measured(region) {                        // pollutants with a monitor inside the region (null = unknown)
   if (region.codes && !GEO) return null;
-  return SERIES.filter(sr => sr.key !== "AQI").filter(sr => { const r = regionSites(region, sr.key); return !r.none && (r.ids === null || r.ids.length); }).map(sr => sr.key);
+  return POLLUTANTS.filter(k => { const r = regionSites(region, k); return !r.none && (r.ids === null || r.ids.length); });
 }
-const tag = m => m === null ? "" : m.length ? `  —  ${m.length} of 4: ${m.map(k => SHORT[k]).join(", ")}` : "  —  no monitors";
+const tag = m => m === null ? "" : m.length ? `  —  ${m.length} of ${POLLUTANTS.length}: ${m.map(k => SHORT[k]).join(", ")}` : "  —  no monitors";
 function fillRegions() {
   const sel = $("region"), keep = sel.value, L = regionList(), only = $("onlyData").checked && !!GEO;
   const groups = [["Cities", L.cities], ["Health areas", L.areas]];
@@ -347,21 +365,30 @@ function regionSites(region, pollutant) {          // -> { ids|null (null = all)
 /* monthly series */
 function asthmaMonths(codes, year) {
   const by = Array.from({ length: 12 }, () => []);
-  DATA.asthmaChaa.forEach(r => { if ((!codes || codes.has(r[0])) && (!year || r[2] === year)) by[r[3] - 1].push(r[4]); });
+  DATA.asthmaChaa.forEach(r => { if ((!codes || codes.has(r[0])) && inYr(r[2], year)) by[r[3] - 1].push(r[4]); });
   return by.map(mean);
 }
-function pollutionMonths(sr, year, ids) {
-  const s = Array(12).fill(0), n = Array(12).fill(0);
-  if (sr.key === "AQI") DATA.aqiMonthly.forEach(r => { if (!year || r[0] === year) { s[r[1] - 1] += r[2] * r[3]; n[r[1] - 1] += r[3]; } });
-  else DATA.pollMonthly.forEach(r => { if (r[1] === sr.key && r[2] === sr.dur && (!year || r[3] === year) && (!ids || ids.includes(r[0]))) { s[r[4] - 1] += r[5] * r[6]; n[r[4] - 1] += r[6]; } });
+function pollutionMonths(sr, year, ids, codes) {
+  const s = Array(12).fill(0), n = Array(12).fill(0), durs = [].concat(sr.dur || []);
+  if (sr.key === "AQI") DATA.aqiMonthly.forEach(r => { if (inYr(r[0], year)) { s[r[1] - 1] += r[2] * r[3]; n[r[1] - 1] += r[3]; } });
+  else if (sr.key === "AQIA") (DATA.chaaMonthly || []).forEach(r => { if ((!codes || codes.has(r[0])) && inYr(r[1], year)) { s[r[2] - 1] += r[3] * r[4]; n[r[2] - 1] += r[4]; } });
+  else DATA.pollMonthly.forEach(r => { if (r[1] === sr.key && durs.includes(r[2]) && inYr(r[3], year) && (!ids || ids.includes(r[0]))) { s[r[4] - 1] += r[5] * r[6]; n[r[4] - 1] += r[6]; } });
   return s.map((v, i) => n[i] ? v / n[i] : NaN);
+}
+function chaaAqiNote(codes) {
+  const rows = (DATA.chaaMonthly || []).filter(r => !codes || codes.has(r[0]));
+  if (!rows.length) return "no health-area AQI (run tools/build_chaa_aqi.py)";
+  const est = new Set(rows.filter(r => r[5]).map(r => r[0])), all = new Set(rows.map(r => r[0]));
+  if (all.size === 1) return est.size ? "estimated from the nearest monitor (none inside the area)" : "measured by the monitors inside the area";
+  return est.size ? `${all.size - est.size} of ${all.size} areas measured inside, ${est.size} estimated from the nearest monitor` : `measured inside all ${all.size} areas`;
 }
 const shift = (a, lag, circular) => MONTHS.map((_, m) => { const j = m - lag; return j < 0 && !circular ? NaN : a[(j + 12) % 12]; });
 function analyse(region, year, lag) {                // everything the page needs for one region
-  const circular = !year, asthma = asthmaMonths(region.codes, year);
+  const circular = typeof year !== "number", asthma = asthmaMonths(region.codes, year);
   const series = SERIES.map(sr => {
-    const { ids, note, none } = sr.key === "AQI" ? { ids: null, note: "Phoenix metro AQI" } : regionSites(region, sr.key);
-    const raw = none ? Array(12).fill(NaN) : pollutionMonths(sr, year, ids), x = shift(raw, lag, circular);
+    const { ids, note, none } = sr.key === "AQI" ? { ids: null, note: "Phoenix metro AQI" }
+      : sr.key === "AQIA" ? { ids: null, note: chaaAqiNote(region.codes) } : regionSites(region, sr.key);
+    const raw = none ? Array(12).fill(NaN) : pollutionMonths(sr, year, ids, region.codes), x = shift(raw, lag, circular);
     const lags = [0, 1, 2].map(L => pearson(shift(raw, L, circular), asthma).r);
     const has = raw.some(Number.isFinite);
     return { ...sr, raw, x, note, has, ...pearson(x, asthma), lags };
@@ -373,20 +400,35 @@ function analyse(region, year, lag) {                // everything the page need
 async function loadAll() {
   setStatus(`Loading from GraphDB (${CONFIG.repo})…`);
   try {
-    const [a, p, q, s] = await Promise.all([Q.asthmaChaa, Q.pollMonthly, Q.aqiMonthly, Q.sites].map(sparql));
+    const [a, p, q, s, c] = await Promise.all([Q.asthmaChaa, Q.pollMonthly, Q.aqiMonthly, Q.sites,
+      Q.chaaMonthly].map((qq, i) => i < 4 ? sparql(qq) : sparql(qq).catch(() => [])));
     DATA = {
       asthmaChaa: a.map(r => [String(r.code).replace(/\.0$/, ""), r.name, Number(r.year), Number(r.month), Number(r.rate)]).filter(r => MARICOPA_CHAA.has(r[0])),
       pollMonthly: p.map(r => [r.id, r.pollutant, r.duration, Number(r.year), Number(r.month), Number(r.meanConc), Number(r.n)]),
       aqiMonthly: q.map(r => [Number(r.year), Number(r.month), Number(r.meanAQI), Number(r.days)]),
-      sites: s.map(r => [r.id, r.name, Number(r.lat), Number(r.lon), r.pollutant]) };
+      sites: s.map(r => [r.id, r.name, Number(r.lat), Number(r.lon), r.pollutant]),
+      chaaMonthly: c.map(r => [String(r.code), Number(r.year), Number(r.month), Number(r.meanAQI), Number(r.days), r.estimated === "true"])
+        .filter(r => MARICOPA_CHAA.has(r[0])) };
     MODE = "live";
     setStatus(`Live from GraphDB · ${new Set(DATA.asthmaChaa.map(r => r[0])).size} health areas · ${new Set(DATA.sites.map(r => r[0])).size} monitors`);
   } catch (e) {
     console.error(e); DATA = structuredClone(SAMPLE); MODE = "sample";
     setStatus(`Couldn't reach GraphDB repository "${CONFIG.repo}" (${e.message}). Showing saved sample data.`, true);
   }
+  fillPeriods();
   render();
 }
+function fillPeriods() {                           // period choices from the years each dataset covers
+  const ay = [...new Set(DATA.asthmaChaa.map(r => r[2]))].sort(), py = [...new Set([...DATA.pollMonthly.map(r => r[3]), ...(DATA.chaaMonthly || []).map(r => r[1])])].sort();
+  const both = ay.filter(y => py.includes(y));
+  YEARS = { overlap: both.length ? [both[0], both[both.length - 1]] : null, asthma: ay, air: py };
+  const sel = $("basis"), keep = sel.value; sel.replaceChildren();
+  if (YEARS.overlap) sel.appendChild(new Option(`Years with both datasets (${yrLabel(YEARS.overlap)})`, "overlap"));
+  sel.appendChild(new Option(`All years (asthma ${yrLabel([ay[0], ay[ay.length - 1]])}, air ${yrLabel([py[0], py[py.length - 1]])})`, "all"));
+  both.slice().reverse().forEach(y => sel.appendChild(new Option(`${y} only`, String(y))));
+  if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+}
+function selectedYears() { const v = $("basis").value; return v === "all" ? null : v === "overlap" ? YEARS.overlap : Number(v); }
 function useGeo(gj, source) {
   const feats = (gj.features || []).filter(f => MARICOPA_CHAA.has(idOf(f)));
   if (!feats.length) { $("geoNote").textContent = `No Maricopa health areas found in ${source}.`; return; }
@@ -399,7 +441,7 @@ function useGeo(gj, source) {
   if (location.protocol.startsWith("http")) {
     try { const r = await fetch("chaa_boundaries.geojson"); if (r.ok) { useGeo(await r.json(), "chaa_boundaries.geojson"); return; } } catch (e) {}
   }
-  try { const r = await fetch(CHAA_URL); if (!r.ok) throw new Error("HTTP " + r.status); useGeo(await r.json(), "the ADHS CHAA map layer"); }
+  try { const r = await fetch(CHAA_URL); if (!r.ok) throw new Error("HTTP " + r.status); useGeo(await r.json(), "the ADHS EPHT health-area layer"); }
   catch (e) { $("geoNote").textContent = "Health-area boundaries not loaded: pollutant data is shown for all of Maricopa County only. Load chaa_boundaries.geojson to see the monitors inside each region."; }
 })();
 $("geoFile").addEventListener("change", async e => { const f = e.target.files[0]; if (!f) return;
@@ -439,7 +481,7 @@ let sortState = { col: 4, dir: "descending" };
 function render() {
   if (!DATA) return;
   fillRegions();
-  const REG = currentRegion(), year = $("basis").value === "2020" ? 2020 : null, lag = +$("lag").value;
+  const REG = currentRegion(), year = selectedYears(), lag = +$("lag").value;
   const on = new Set([...document.querySelectorAll("#seriesChips input:checked")].map(i => i.value));
   const A = analyse(REG, year, lag), asthma = A.asthma;
   const shown = A.series.filter(s => on.has(s.key) && s.has);
@@ -449,7 +491,7 @@ function render() {
     l.classList.toggle("nodata", no); l.title = no ? `No ${k} monitor in ${REG.label}` : ""; });
   const ranked = A.series.filter(s => Number.isFinite(s.r)).slice().sort((a, b) => b.r - a.r);
   const best = ranked[0], worst = ranked[ranked.length - 1];
-  const period = year ? "2020" : "a typical year";
+  const period = typeof year === "number" ? String(year) : `a typical year (${yrLabel(year)})`;
   const lagTxt = lag ? `, with pollution ${lag} month${lag > 1 ? "s" : ""} earlier` : "";
 
   // takeaway
@@ -460,19 +502,19 @@ function render() {
       (best.r >= 0.3
         ? `${best.label} follows the same pattern most closely (r = ${fr(best.r)}): it peaks in ${peakM(best.raw)} and bottoms out in ${lowM(best.raw)}. `
         : `None of the pollution data available here rises and falls with asthma (the highest r is ${fr(best.r)}, for ${best.label}). `) +
-      (worst && worst !== best && worst.r < -0.3 ? `${worst.label} runs the opposite way (r = ${fr(worst.r)}), ` + (worst.key !== "AQI" && A.series.find(s => s.key === "AQI").r < 0.2 ? "which is why the overall AQI, driven by summer ozone and dust, doesn't track asthma." : `peaking in ${peakM(worst.raw)}.`) : "")
+      (worst && worst !== best && worst.r < -0.3 ? `${worst.label} runs the opposite way (r = ${fr(worst.r)}), ` + (!worst.key.startsWith("AQI") && A.series.find(s => s.key === "AQI").r < 0.2 ? "which is why the overall AQI, driven by summer ozone and dust, doesn't track asthma." : `peaking in ${peakM(worst.raw)}.`) : "")
     : "Not enough data for this selection.";
   const noMon = A.series.filter(s => !s.has).map(s => s.key);
   if (noMon.length) $("takeText").textContent += ` No monitor data for ${noMon.join(", ")} in ${REG.label}, so ${noMon.length > 1 ? "they are" : "it is"} left out.`;
 
   // key numbers
   const K = [];
-  if (best) K.push([best.r >= 0.3 ? "Closest match" : "No close match", `${best.key === "AQI" ? "AQI" : best.key} · r ${fr(best.r)}`, `${best.r >= 0.3 ? "" : "highest available: "}${best.label} vs asthma, ${period}${lag ? `, ${lag}-mo lag` : ""}`]);
+  if (best) K.push([best.r >= 0.3 ? "Closest match" : "No close match", `${best.key.startsWith("AQI") ? "AQI" : SHORT[best.key] || best.key} · r ${fr(best.r)}`, `${best.r >= 0.3 ? "" : "highest available: "}${best.label} vs asthma, ${period}${lag ? `, ${lag}-mo lag` : ""}`]);
   K.push(["Asthma peak · low", `${peakM(asthma)} · ${lowM(asthma)}`, `${fmt(mean(asthma), 2)} visits per 10,000 per month on average`]);
   K.push(["Winter vs summer asthma", `${fmt(ws, 1)}×`, `${fmt(seasonAvg(asthma, SEASONS[0][1]), 2)} vs ${fmt(seasonAvg(asthma, SEASONS[2][1]), 2)} per 10,000`]);
-  if (best && best.key !== "AQI") K.push([`Winter vs summer ${best.key}`, `${fmt(winterSummer(best.raw), 1)}×`, `${fmt(seasonAvg(best.raw, SEASONS[0][1]), best.dec + 1)} vs ${fmt(seasonAvg(best.raw, SEASONS[2][1]), best.dec + 1)} ${best.unit}`]);
+  if (best && !best.key.startsWith("AQI")) K.push([`Winter vs summer ${SHORT[best.key] || best.key}`, `${fmt(winterSummer(best.raw), 1)}×`, `${fmt(seasonAvg(best.raw, SEASONS[0][1]), best.dec + 1)} vs ${fmt(seasonAvg(best.raw, SEASONS[2][1]), best.dec + 1)} ${best.unit}`]);
   if (best) { const bl = best.lags.indexOf(Math.max(...best.lags.filter(Number.isFinite)));
-    K.push(["Best lag for " + best.key, bl === 0 ? "Same month" : `${bl} month${bl > 1 ? "s" : ""} earlier`, `r ${best.lags.map((r, i) => `${i}: ${fr(r)}`).join(" · ")}`]); }
+    K.push(["Best lag for " + nm(best.key), bl === 0 ? "Same month" : `${bl} month${bl > 1 ? "s" : ""} earlier`, `r ${best.lags.map((r, i) => `${i}: ${fr(r)}`).join(" · ")}`]); }
   const kw = $("kpis"); kw.replaceChildren();
   K.slice(0, 5).forEach(([k, v, s]) => { const c = document.createElement("div"); c.className = "card kpi";
     [["k", k], ["v", v], ["s", s]].forEach(([cls, t]) => { const e = document.createElement("div"); e.className = cls; e.textContent = t; c.appendChild(e); }); kw.appendChild(c); });
@@ -493,9 +535,9 @@ function render() {
   mo.plugins.tooltip.filter = it => !it.dataset._bg;
   mo.plugins.tooltip.callbacks = { label: c => ` ${fmt(c.parsed.y, 0)}  ${c.dataset.label}  (${fmt(c.dataset._raw[c.dataIndex], c.dataset._dec + (c.dataset._dec ? 1 : 0))} ${c.dataset._unit})` };
   mk("mainChart", { type: "line", data: { labels: MONTHS, datasets: ds }, options: mo, plugins: [seasonBands, crosshair] });
-  $("mainTitle").textContent = `Asthma and air pollution, month by month · ${REG.label} · ${year ? "2020" : "typical year"}`;
+  $("mainTitle").textContent = `Asthma and air pollution, month by month · ${REG.label} · ${typeof year === "number" ? year : "typical year, " + yrLabel(year)}`;
   $("mainUnit").textContent = `Each line is an index: 100 = that series' own average, so the shapes can be compared on one scale. Asthma is the thick orange line${others.length ? "; grey lines are the other regions' asthma rates" : ""}.`;
-  $("mainNote").textContent = (shown.length ? "Monitors used: " + shown.map(s => `${s.key}: ${s.note}`).join(" · ") : on.size ? "" : "Pick at least one pollution series above to compare.")
+  $("mainNote").textContent = (shown.length ? "Monitors used: " + shown.map(s => `${nm(s.key)}: ${s.note}`).join(" · ") : on.size ? "" : "Pick at least one pollution series above to compare.")
     + (missing.length ? `${shown.length ? " · " : ""}No data for ${missing.map(s => s.key).join(", ")} in ${REG.label}: ${missing[0].note === "boundaries not loaded"
         ? "load the health-area boundaries to find this region's monitors" : "there is no monitor for " + (missing.length > 1 ? "these pollutants" : "this pollutant") + " inside the region"}.` : "");
 
@@ -507,7 +549,7 @@ function render() {
     backgroundColor: ranked.map(s => s.r >= 0 ? css("--pos") : css("--neg")), borderRadius: 4, borderSkipped: false, maxBarThickness: 24 }] }, options: ro });
 
   // scatter for best pollutant (excluding AQI unless it's the only one)
-  const sb = ranked.find(s => s.key !== "AQI") || best;
+  const sb = ranked.find(s => !s.key.startsWith("AQI")) || best;
   if (!sb) { if (charts.scatterChart) { charts.scatterChart.destroy(); delete charts.scatterChart; }
     $("scatterTitle").textContent = "Best match, by month"; $("scatterUnit").textContent = "No pollution data for this region."; }
   if (sb) {
@@ -541,7 +583,7 @@ function render() {
   // month table
   $("monthTable").replaceChildren(tableEl(["Month", `Asthma (${REG.label})`, ...A.series.map(s => `${s.label} (${s.unit})${lag ? `, ${lag} mo earlier` : ""}`)],
     MONTHS.map((m, i) => [m, fmt(asthma[i]), ...A.series.map(s => fmt(s.x[i], s.dec + (s.dec ? 1 : 0)))])));
-  $("mainQuery").textContent = [Q.asthmaChaa, Q.pollMonthly, Q.aqiMonthly].join("\n\n");
+  $("mainQuery").textContent = [Q.asthmaChaa, Q.pollMonthly, Q.chaaMonthly, Q.aqiMonthly].join("\n\n");
   $("regionQuery").textContent = Q.sites + "\n\n# Region monitors are chosen in the page from the health-area boundaries.";
 
   renderRegions(REG, year, lag);
@@ -549,13 +591,13 @@ function render() {
 
 function renderRegions(REG, year, lag) {
   const L = regionList(), all = [L.all, ...L.cities, ...L.areas];
-  const keys = ["NO2", "SO2", "PM10", "Ozone", "AQI"];
+  const keys = SERIES.map(s => s.key);
   const rows = all.map(g => { const A = analyse(g, year, lag);
     const by = Object.fromEntries(A.series.map(s => [s.key, s.r]));
     const bestS = A.series.filter(s => Number.isFinite(s.r)).sort((a, b) => b.r - a.r)[0];
-    return { g, avg: mean(A.asthma), ws: winterSummer(A.asthma), peak: peakM(A.asthma), by, best: bestS ? bestS.key : "–" }; });
+    return { g, avg: mean(A.asthma), ws: winterSummer(A.asthma), peak: peakM(A.asthma), by, best: bestS ? nm(bestS.key) : "–" }; });
   const cols = [["Region", r => r.g.label], ["Type", r => r.g.type], ["Avg asthma rate", r => r.avg], ["Winter ÷ summer", r => r.ws], ["Peak", r => MONTHS.indexOf(r.peak)],
-    ...keys.map(k => [`r ${k === "AQI" ? "AQI" : k}`, r => r.by[k]]), ["Best match", r => r.best]];
+    ...keys.map(k => [`r ${{ AQI: "AQI metro", AQIA: "AQI area" }[k] || SHORT[k] || k}`, r => r.by[k]]), ["Best match", r => r.best]];
   const { col, dir } = sortState, f = cols[col][1];
   rows.sort((a, b) => { if (!a.g.codes) return -1; if (!b.g.codes) return 1;   // county row first
     const x = f(a), y = f(b); const c = typeof x === "string" ? x.localeCompare(y) : (Number.isFinite(x) ? x : -9) - (Number.isFinite(y) ? y : -9);

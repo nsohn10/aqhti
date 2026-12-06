@@ -12,3 +12,10 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# data fetched from the AQS API by tools/incremental_load.py --save-dir (reproducible, ~150 MB)
+data/aqs/
+# temporary folder used while exporting a snapshot
+data/.snapshot-*/
+# AQS API responses cached by tools/incremental_load.py
+data/aqs_cache/

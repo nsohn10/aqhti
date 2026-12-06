@@ -14,8 +14,11 @@ import sys
 import urllib.parse
 import urllib.request
 
-# ADHS's own ArcGIS layer of the 126 CHAAs (fields: CHAA_ID, CHAA, County, POP2000, POP2010)
-DEFAULT_LAYER = "https://services1.arcgis.com/mpVYz37anSdrK4d8/ArcGIS/rest/services/MMCHAAs/FeatureServer/1"
+# ADHS EPHT layer of the 126 health areas, numbered by the same GeogID as the EPHT data
+# (fields: GeogID, PCA_ID, NAME, PCA, County). 29 = North Gateway/Rio Vista, 34 = Camelback East.
+DEFAULT_LAYER = "https://gis.azdhs.gov/arcgis/rest/services/EPHT/PCAsEPHT/MapServer/0"
+# Do NOT use the medical-marijuana CHAA layer (MMCHAAs/FeatureServer/1): it numbers areas
+# differently (its 29 is Prescott Valley), so its IDs don't match the EPHT data.
 # Older copy (now offline): https://maps2.tucsonaz.gov/arcgis/rest/services/Geocortex/geoctxPermits/MapServer/13
 MARICOPA = {str(i) for i in [*range(29, 70), 71, 72, *range(74, 82)]}
 ID_FIELDS = ("CHAA_ID", "CHAAID", "GEOGID")
@@ -71,7 +74,9 @@ def main():
         cid = chaa_id(f.get("properties") or {})
         if cid is None or not f.get("geometry"):
             continue
-        f["properties"]["CHAA_ID"] = cid                  # the field name the dashboard looks for
+        props = f["properties"]
+        props["CHAA_ID"] = cid                            # the field name the dashboard looks for
+        props.setdefault("CHAA", props.get("NAME") or props.get("PCA") or "")
         if a.maricopa_only and cid not in MARICOPA:
             continue
         keep.append(f)

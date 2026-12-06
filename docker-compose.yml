@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       # CORS on so the page also works when opened straight from disk (GraphDB is bound to localhost only)
-      GDB_JAVA_OPTS: "-Xms2g -Xmx2g -Dgraphdb.workbench.cors.enable=true"
+      GDB_JAVA_OPTS: "-Xms2g -Xmx4g -Dgraphdb.workbench.cors.enable=true"
     ports:
       - "127.0.0.1:7200:7200"
     volumes:

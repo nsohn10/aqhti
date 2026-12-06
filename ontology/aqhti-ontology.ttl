@@ -36,7 +36,7 @@
     a owl:Ontology ;
     dcterms:title "Air Quality Health Trend Indicator Ontology"@en ;
     dcterms:description "Links daily EPA air-quality observations in Maricopa County with Arizona EPHT asthma indicators by place and time. Describes co-occurring patterns; it does not model causation."@en ;
-    owl:versionInfo "0.2" ;
+    owl:versionInfo "0.3" ;
     rdfs:seeAlso <https://knowwheregraph.org/> , <https://www.w3.org/TR/vocab-ssn/> ;
     rdfs:seeAlso <https://www.epa.gov/outdoor-air-quality-data> ,
                  <https://gis.azdhs.gov/ephtexplorer/> .
@@ -77,6 +77,17 @@ aqh:locatedIn a owl:ObjectProperty , owl:TransitiveProperty ;
     rdfs:comment "Spatial containment; specialises KnowWhereGraph's kwg-ont:sfWithin."@en ;
     rdfs:domain geo:Feature ;
     rdfs:range aqh:GeographicArea .
+
+aqh:nearestSite a owl:ObjectProperty ;
+    rdfs:label "nearest monitoring site"@en ;
+    rdfs:comment "Monitoring site closest to the area's centroid (within the cut-off used by tools/build_chaa_links.py). Used to estimate air quality for areas with no monitor inside; it is not containment, so it is kept apart from aqh:locatedIn."@en ;
+    rdfs:domain aqh:GeographicArea ;
+    rdfs:range aqh:MonitoringSite .
+
+aqh:nearestSiteDistanceKm a owl:DatatypeProperty ;
+    rdfs:label "distance to nearest site (km)"@en ;
+    rdfs:domain aqh:GeographicArea ;
+    rdfs:range xsd:decimal .
 
 aqh:areaCode a owl:DatatypeProperty ;
     rdfs:label "area code"@en ;
@@ -177,6 +188,8 @@ aqh:Ozone_8hr_2015   a aqh:PollutantStandard ; rdfs:label "Ozone 8-hour 2015" ; 
 aqh:NO2_1hr_2010     a aqh:PollutantStandard ; rdfs:label "NO2 1-hour 2010" ;   aqh:forPollutant aqh:NO2 .
 aqh:SO2_1hr_2010     a aqh:PollutantStandard ; rdfs:label "SO2 1-hour 2010" ;   aqh:forPollutant aqh:SO2 .
 aqh:SO2_3hr_1971     a aqh:PollutantStandard ; rdfs:label "SO2 3-hour 1971" ;   aqh:forPollutant aqh:SO2 .
+aqh:PM25_24hr_2012   a aqh:PollutantStandard ; rdfs:label "PM2.5 24-hour 2012" ; aqh:forPollutant aqh:PM2_5 .
+aqh:PM25_24hr_2024   a aqh:PollutantStandard ; rdfs:label "PM2.5 24-hour 2024" ; aqh:forPollutant aqh:PM2_5 .
 
 #################################################################
 #  Daily pollutant observations (one row of a Daily_*_Level file)
@@ -224,7 +237,7 @@ aqh:observationPercent a owl:DatatypeProperty ;
 
 aqh:unitOfMeasure a owl:ObjectProperty ;
     rdfs:domain aqh:DailyPollutantObservation ;
-    rdfs:comment "QUDT unit: unit:PPM (ozone), unit:PPB (NO2, SO2), unit:MicroGM-PER-M3 (PM10)."@en .
+    rdfs:comment "QUDT unit: unit:PPM (ozone), unit:PPB (NO2, SO2), unit:MicroGM-PER-M3 (PM10, PM2.5)."@en .
 
 aqh:eventType a owl:DatatypeProperty ;
     rdfs:comment "Exceptional-event flag: None, Included, Excluded."@en ;
@@ -247,7 +260,12 @@ aqh:DailyAQIRecord a owl:Class ;
     rdfs:subClassOf sosa:Observation ,
         [ a owl:Restriction ; owl:onProperty sosa:observedProperty ; owl:hasValue aqh:AirQualityIndex ] ;
     rdfs:label "Daily AQI record"@en ;
-    rdfs:comment "EPA's daily AQI for a CBSA: the highest pollutant AQI among the area's sites that day."@en .
+    rdfs:comment "Daily AQI for an area: the highest pollutant AQI among the area's sites that day. EPA publishes it per CBSA; tools/build_chaa_aqi.py derives it per CHAA from the site observations."@en .
+
+aqh:basedOnNearestSite a owl:DatatypeProperty ;
+    rdfs:label "based on nearest site"@en ;
+    rdfs:comment "true when an area's value comes from its aqh:nearestSite because no monitor inside the area reported (an estimate, not a measurement inside the area)."@en ;
+    rdfs:range xsd:boolean .
 
 aqh:forArea a owl:ObjectProperty ;
     rdfs:label "for area"@en ;
@@ -396,6 +414,9 @@ aqh:maxAQI             a owl:DatatypeProperty ; rdfs:domain aqh:MonthlyAirQualit
 aqh:unhealthyDayCount  a owl:DatatypeProperty ; rdfs:domain aqh:MonthlyAirQualitySummary ;
     rdfs:range xsd:integer ;
     rdfs:comment "Days with AQI category rank 3 (USG) or higher."@en .
+aqh:dayCount a owl:DatatypeProperty ; rdfs:domain aqh:MonthlyAirQualitySummary ;
+    rdfs:range xsd:integer ;
+    rdfs:comment "Days in the month with a daily AQI value (coverage)."@en .
 aqh:summarizes a owl:ObjectProperty ;
     rdfs:subPropertyOf sosa:hasMember ;
     rdfs:domain aqh:MonthlyAirQualitySummary ;

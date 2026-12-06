@@ -28,19 +28,19 @@ AZ EPHT asthma  ──┘     (mappings/)                         (graphdb/)    
 | `mappings/` | Ontotext Refine mappings: SPARQL CONSTRUCT queries (`*.rq`) and RDF Mapper JSON |
 | `graphdb/` | `repo-config.ttl` and `init_graphdb.sh`, which creates the repository and loads the data |
 | `app/` | The dashboard page, `serve_dashboard.py` and `chaa_boundaries.geojson` (the 51 Maricopa health-area outlines) |
-| `tools/` | `get_chaa_boundaries.py` downloads the health-area boundaries from ADHS; `embed_boundaries.py` builds them into the page |
+| `tools/` | `load_snapshot.py` / `export_snapshot.py` load and save the whole repository; `incremental_load.py` pulls EPA AQS data; `build_chaa_links.py` and `build_chaa_aqi.py` derive the health-area air quality; `epht_to_ttl.py` converts the EPHT export; `get_chaa_boundaries.py` and `embed_boundaries.py` handle the health-area boundaries |
 | `queries/` | Trend queries to run in the GraphDB SPARQL tab |
 | `deploy/` | AWS EC2 scripts: launch, deploy, teardown |
-| `data/` | Source CSVs (`raw/`) and the generated RDF (`ttl/`). See `data/README.md` |
+| `data/` | `snapshot/`: the whole repository as about six gzipped N-Quads files, ready to load. Source CSVs (`raw/`) and the RDF built from them (`ttl/`). See `data/README.md` |
 | `docker-compose.yml` | Local GraphDB, plus optional Ontotext Refine |
 
 ## Run it locally
 
 ### Requirements
-- Docker Desktop, with at least 4 GB of memory allocated
+- Docker Desktop, with at least 6 GB of memory allocated (GraphDB uses up to 4 GB)
 - Python 3.9 or later (standard library only)
 - `curl` and `bash`, which macOS and Linux already have
-- The data, which is already in `data/ttl/`, ready to load. Step 0 is only needed to rebuild it.
+- The data, which is already in `data/snapshot/`, ready to load. Step 0 is only needed to rebuild it from the sources.
 
 ### 0. (Optional) Rebuild the RDF from the CSVs
 1. The cleaned source CSVs are in `data/raw/`; their sources are listed in [`data/README.md`](data/README.md).
@@ -57,12 +57,24 @@ Wait about 30 seconds, then check that http://localhost:7200 opens the GraphDB W
 
 ### 2. Create the repository and load the data
 ```bash
-./graphdb/init_graphdb.sh data/ttl
+python3 tools/load_snapshot.py
 ```
-This creates the `AQHTI` repository from `graphdb/repo-config.ttl`, loads `ontology/aqhti-ontology.ttl`, and then loads every `.ttl` in `data/ttl/`. Each file goes into its own named graph, so re-running the script replaces data instead of duplicating it. It ends by printing record counts.
+This creates the `AQHTI` repository from `graphdb/repo-config.ttl` and loads every named graph in `data/snapshot/`: the ontology, the EPA observations (2010–2025, one graph per pollutant and month), the EPHT asthma rates, the site-to-health-area links, the derived daily and monthly health-area AQI, and the loader's watermark. It then checks every graph's statement count against `data/snapshot/manifest.tsv`. Loading takes a few minutes.
 
-- `./graphdb/init_graphdb.sh data/ttl --reset` deletes the repository and starts over. It asks you to type the repository name to confirm.
-- `REPO=AQHTI_TEST ./graphdb/init_graphdb.sh data/ttl` loads into a different repository.
+- Each graph is replaced with HTTP PUT, so a rerun never duplicates data. `--clear` empties the repository first, for an exact copy of the snapshot.
+- `REPO=AQHTI_TEST python3 tools/load_snapshot.py` loads into a different repository.
+- With GraphDB security on, add `GDB_USER=admin GDB_PASSWORD=...` (creating a repository needs an admin).
+- `./graphdb/init_graphdb.sh data/ttl` is the older route: it loads only the files in `data/ttl/` (no AQS backfill and no derived health-area AQI).
+
+### Keep the data current (optional)
+With an EPA AQS key (`AQS_EMAIL`, `AQS_KEY`) and a GraphDB user that can write (`GDB_USER`, `GDB_PASSWORD`):
+```bash
+python3 tools/incremental_load.py      # new and revised EPA data since the last run; rebuilds the health-area AQI
+python3 tools/export_snapshot.py       # write the repository back to data/snapshot/ for the next clone
+```
+Commit `data/snapshot/` after exporting so a fresh clone loads the same state.
+
+To rebuild everything from scratch (clear the repository, load `data/ttl/`, pull 2010–2025 from the AQS API, derive the health-area AQI, export the snapshot), run `./tools/rebuild.sh`. It asks you to type the repository name before deleting anything and takes 20–40 minutes, mostly waiting on the AQS API.
 
 ### 3. Start the dashboard
 ```bash
