@@ -94,7 +94,9 @@ Queries go back through `serve_dashboard.py`, so GraphDB needs no CORS setup. Th
 You can also open `app/aqhti-dashboard.html` straight from disk. It then queries `http://127.0.0.1:7200` directly, which works because `docker-compose.yml` turns on CORS in GraphDB. In that case the map boundaries come from the online ADHS layer instead of the local file.
 
 ### 4. Explore with SPARQL (optional)
-In the Workbench (http://127.0.0.1:7200 → SPARQL), choose the `AQHTI` repository and run the queries in `queries/trend-queries.rq`. The SPARQL tab can chart SELECT results.
+The dashboard has a **SPARQL** tab (http://localhost:8000/#sparql) that runs read-only queries (SELECT, ASK, CONSTRUCT, DESCRIBE) on the repository through `serve_dashboard.py`. It comes with example queries, including every query the dashboard itself uses; adds the usual prefixes (`aqh:`, `sosa:`, `rdfs:`, `xsd:`) when a query doesn't declare them; limits SELECT results to 1,000 rows unless you untick that; can leave out inferred statements; and downloads results as CSV. Ctrl+Enter (⌘+Enter) runs the query. Updates are refused by the page and by the server.
+
+The GraphDB Workbench (http://127.0.0.1:7200 → SPARQL) works too: choose the `AQHTI` repository and run the queries in `queries/trend-queries.rq`. Its SPARQL tab can chart SELECT results.
 
 ### Stop
 ```bash

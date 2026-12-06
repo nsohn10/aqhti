@@ -11,7 +11,7 @@ needs no CORS setup and is never exposed directly.
 Files served: the page, and chaa_boundaries.geojson if it sits next to this
 script. Nothing else in the folder is reachable.
 
-Only SPARQL SELECT/ASK/CONSTRUCT requests are forwarded:
+Only SPARQL queries (SELECT/ASK/CONSTRUCT/DESCRIBE, from the dashboard and its SPARQL tab) are forwarded:
   POST /repositories/<repo>   with a form body containing query=...
 Updates (update=..., /statements, PUT, DELETE) are rejected with 403.
 Standard library only.
@@ -95,7 +95,11 @@ class Handler(BaseHTTPRequestHandler):
         target = f"{self.graphdb}/repositories/{m.group(1)}"
         req = urllib.request.Request(
             target,
-            data=urllib.parse.urlencode({"query": form["query"][0]}).encode("utf-8"),
+            data=urllib.parse.urlencode(
+                {"query": form["query"][0],
+                 # the SPARQL tab's "include inferred statements" switch; nothing else is passed on
+                 **({"infer": form["infer"][0]} if form.get("infer", [""])[0] in ("true", "false") else {})}
+            ).encode("utf-8"),
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Accept": self.headers.get("Accept", "application/sparql-results+json"),

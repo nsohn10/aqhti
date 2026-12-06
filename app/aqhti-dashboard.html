@@ -88,6 +88,24 @@ table.data th[aria-sort]::after { content: " ↕"; opacity: .4; } table.data th[
 .rbar { display: inline-block; height: 8px; border-radius: 2px; }
 .scroll { max-height: 460px; overflow: auto; }
 .hidden { display: none !important; }
+.tabs { display: flex; gap: 2px; padding: 0 28px; border-bottom: 1px solid var(--border); }
+.tabs button { font-size: 13.5px; padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--text-secondary); }
+.tabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); font-weight: 600; }
+.sq-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin: 6px 0 10px; }
+.sq-bar label { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); gap: 3px; }
+.sq-bar label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--text-primary); }
+#sqExample { max-width: 420px; }
+#sqText { width: 100%; min-height: 240px; resize: vertical; font: 12.5px/1.45 ui-monospace, Menlo, monospace; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-0); color: var(--text-primary); tab-size: 2; }
+#sqText:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 5px 16px; }
+button:disabled { opacity: .5; cursor: default; }
+#sqStatus { font-size: 12.5px; color: var(--text-secondary); align-self: center; }
+#sqStatus.err { color: var(--error); }
+.sq-result { margin-top: 12px; max-height: 560px; }
+.sq-result table.data td { text-align: left; } .sq-result table.data th { text-align: left; cursor: default; }
+.sq-result td.num { text-align: right; }
+.sq-result pre { margin: 0; white-space: pre-wrap; font: 12px/1.45 ui-monospace, Menlo, monospace; }
+.sq-error { white-space: pre-wrap; color: var(--error); font: 12px/1.45 ui-monospace, Menlo, monospace; }
 #tip { position: fixed; pointer-events: none; z-index: 20; }
 </style>
 </head>
@@ -98,6 +116,11 @@ table.data th[aria-sort]::after { content: " ↕"; opacity: .4; } table.data th[
   <p class="sub">Monthly asthma emergency-department (ED) visit rates in Maricopa County compared with air pollution, from the AQHTI knowledge graph (EPA AirData + Arizona EPHT), queried live with SPARQL.</p>
 </header>
 
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" id="tabDashboard" aria-selected="true" aria-controls="viewDashboard" data-view="dashboard">Dashboard</button>
+  <button role="tab" id="tabSparql" aria-selected="false" aria-controls="viewSparql" data-view="sparql">SPARQL</button>
+</nav>
+<div id="viewDashboard" role="tabpanel" aria-labelledby="tabDashboard">
 <div class="bar">
   <div class="regionbox">
     <label>Region<select id="region"><option value="">All of Maricopa County</option></select></label>
@@ -164,6 +187,26 @@ table.data th[aria-sort]::after { content: " ↕"; opacity: .4; } table.data th[
     </ul>
   </section>
 </main>
+</div>
+
+<div id="viewSparql" role="tabpanel" aria-labelledby="tabSparql" class="hidden">
+<main>
+  <section class="card s12">
+    <h2>SPARQL query</h2>
+    <p class="unit">Runs read-only queries (SELECT, ASK, CONSTRUCT, DESCRIBE) on the <b id="sqRepo"></b> repository in GraphDB. Updates are refused. Press Ctrl+Enter (⌘+Enter on a Mac) to run.</p>
+    <div class="sq-bar">
+      <label>Example<select id="sqExample"></select></label>
+      <label class="inline"><input type="checkbox" id="sqInfer" checked> Include inferred statements</label>
+      <label class="inline"><input type="checkbox" id="sqLimit" checked> Limit SELECT to 1,000 rows</label>
+      <button id="sqRun" class="primary">Run</button>
+      <button id="sqCsv" disabled>Download CSV</button>
+      <span id="sqStatus" role="status"></span>
+    </div>
+    <textarea id="sqText" spellcheck="false" aria-label="SPARQL query"></textarea>
+    <div id="sqResult" class="scroll sq-result"></div>
+  </section>
+</main>
+</div>
 <div id="tip"></div>
 </div>
 
@@ -624,6 +667,150 @@ SERIES.forEach(s => { const l = document.createElement("label"); l.className = "
 ["region", "basis", "lag", "others", "onlyData"].forEach(id => $(id).addEventListener("change", render));
 document.querySelectorAll("[data-toggle]").forEach(b => b.addEventListener("click", () => $(b.dataset.toggle).classList.toggle("hidden")));
 loadAll();
+
+/* ---------------- SPARQL tab */
+const SQ_EXAMPLES = [
+  ["Records by type", `SELECT ?type (COUNT(?s) AS ?records)
+WHERE { ?s a ?type . FILTER(STRSTARTS(STR(?type), STR(aqh:))) }
+GROUP BY ?type
+ORDER BY DESC(?records)`],
+  ["Monitoring sites and the health area they sit in", `SELECT ?site ?name ?healthArea ?lat ?lon
+WHERE {
+  ?s a aqh:MonitoringSite ; aqh:aqsSiteId ?site ; aqh:siteName ?name ; aqh:latitude ?lat ; aqh:longitude ?lon .
+  OPTIONAL { ?s aqh:locatedIn ?c . ?c a aqh:CommunityHealthAnalysisArea ; rdfs:label ?healthArea . }
+}
+ORDER BY ?site`],
+  ["Air quality next to asthma, by health area and month", `SELECT ?area ?period ?meanAQI ?maxAQI ?unhealthyDays ?estimated ?asthmaEDRate
+WHERE {
+  ?air a aqh:MonthlyAirQualitySummary ; aqh:forArea ?chaa ; aqh:reportingPeriod ?period ;
+       aqh:meanAQI ?meanAQI ; aqh:maxAQI ?maxAQI ; aqh:unhealthyDayCount ?unhealthyDays ;
+       aqh:basedOnNearestSite ?estimated .
+  ?health a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ; aqh:reportingPeriod ?period ;
+          aqh:measureValue ?asthmaEDRate .
+  ?chaa rdfs:label ?area .
+}
+ORDER BY ?area ?period`],
+  ["Worst air days in the Phoenix metro (EPA daily AQI)", `SELECT ?date ?aqi ?category ?definingPollutant
+WHERE {
+  ?d a aqh:DailyAQIRecord ; aqh:forArea ?cbsa ; aqh:observationDate ?date ; aqh:aqiValue ?aqi ;
+     aqh:hasAQICategory ?cat ; aqh:definingPollutant ?p .
+  ?cbsa a aqh:CoreBasedStatisticalArea .
+  ?cat rdfs:label ?category . ?p rdfs:label ?definingPollutant .
+}
+ORDER BY DESC(?aqi)
+LIMIT 25`],
+  ["Unhealthy days per year, all health areas", `SELECT ?year (SUM(?bad) AS ?unhealthyAreaDays) (ROUND(AVG(?mean) * 10) / 10 AS ?meanAQI)
+WHERE {
+  ?m a aqh:MonthlyAirQualitySummary ; aqh:reportingPeriod ?period ;
+     aqh:unhealthyDayCount ?bad ; aqh:meanAQI ?mean .
+  BIND(SUBSTR(STR(?period), 1, 4) AS ?year)
+}
+GROUP BY ?year
+ORDER BY ?year`],
+  ["Statewide asthma ED rate by year", `SELECT ?year (ROUND(AVG(?rate) * 100) / 100 AS ?meanMonthlyRate)
+WHERE {
+  ?r a aqh:HealthOutcomeRecord ; aqh:forArea ?area ; aqh:measureValue ?rate ; aqh:reportingYear ?y .
+  ?area a aqh:State .
+  BIND(STR(?y) AS ?year)
+}
+GROUP BY ?year
+ORDER BY ?year`],
+  ["One observation, every property (DESCRIBE)", `DESCRIBE ?o
+WHERE { ?o a aqh:DailyPollutantObservation ; sosa:observedProperty aqh:PM2_5 . }
+LIMIT 1`],
+  ["Is any PM2.5 data loaded? (ASK)", `ASK { ?o sosa:observedProperty aqh:PM2_5 }`],
+  ...Object.entries(Q).map(([k, q]) => [`Dashboard query: ${k}`, q.replace(PFX, "").trim()])
+];
+const SQ_PREFIXES = { "http://example.org/aqhti/ontology#": "aqh:", "http://example.org/aqhti/resource/": "res:",
+  "http://www.w3.org/ns/sosa/": "sosa:", "http://www.w3.org/2001/XMLSchema#": "xsd:",
+  "http://www.w3.org/2000/01/rdf-schema#": "rdfs:", "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:",
+  "http://www.w3.org/2002/07/owl#": "owl:", "http://www.opengis.net/ont/geosparql#": "geo:",
+  "http://example.org/aqhti/graph/": "graph:" };
+let sqLast = null;
+const sqShort = v => { for (const [ns, p] of Object.entries(SQ_PREFIXES)) if (v.startsWith(ns)) return p + v.slice(ns.length); return v; };
+function sqWithPrefixes(text) {           // add the usual prefixes unless the query declares them itself
+  const have = new Set([...text.matchAll(/PREFIX\s+([\w-]*):/gi)].map(m => m[1].toLowerCase()));
+  const lines = PFX.split("\n").filter(l => { const m = l.match(/PREFIX\s+([\w-]*):/i); return m && !have.has(m[1].toLowerCase()); });
+  return lines.join("\n") + (lines.length ? "\n" : "") + text;
+}
+function sqKind(text) {
+  const body = text.replace(/#[^\n]*/g, "").replace(/(PREFIX|BASE)\s+[^\n]*\n/gi, "");
+  const m = body.match(/\b(SELECT|ASK|CONSTRUCT|DESCRIBE)\b/i); return m ? m[1].toUpperCase() : "SELECT";
+}
+function sqSetStatus(t, err) { $("sqStatus").textContent = t; $("sqStatus").classList.toggle("err", !!err); }
+async function sqRun() {
+  let text = $("sqText").value.trim();
+  if (!text) return;
+  if (/^\s*(INSERT|DELETE|LOAD|CLEAR|DROP|CREATE|ADD|MOVE|COPY)\b/im.test(text.replace(/(PREFIX|BASE)\s+[^\n]*\n/gi, ""))) {
+    $("sqResult").replaceChildren(); $("sqCsv").disabled = true; sqLast = null;
+    sqSetStatus("Updates aren't allowed here; this tab only reads.", true); return; }
+  const kind = sqKind(text);
+  if (kind === "SELECT" && $("sqLimit").checked && !/\bLIMIT\s+\d+\s*(OFFSET\s+\d+\s*)?$/i.test(text)) text += "\nLIMIT 1000";
+  const query = sqWithPrefixes(text);
+  const accept = kind === "CONSTRUCT" || kind === "DESCRIBE" ? "text/turtle" : "application/sparql-results+json";
+  $("sqRun").disabled = true; $("sqCsv").disabled = true; sqLast = null;
+  sqSetStatus("Running…"); $("sqResult").replaceChildren();
+  const t0 = performance.now();
+  try {
+    const res = await fetch(`${CONFIG.endpoint}/repositories/${encodeURIComponent(CONFIG.repo)}`, { method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": accept },
+      body: "query=" + encodeURIComponent(query) + "&infer=" + ($("sqInfer").checked ? "true" : "false") });
+    const ms = Math.round(performance.now() - t0), raw = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status}\n${raw.slice(0, 2000)}`);
+    if (accept === "text/turtle") {
+      const pre = document.createElement("pre"); pre.textContent = raw.length > 200000 ? raw.slice(0, 200000) + "\n… (cut at 200 KB)" : raw;
+      $("sqResult").appendChild(pre); sqSetStatus(`${raw.split("\n").filter(l => l.trim() && !l.startsWith("@")).length} lines of Turtle · ${ms} ms`); return;
+    }
+    const j = JSON.parse(raw);
+    if ("boolean" in j) { const p = document.createElement("p"); p.style.fontSize = "18px"; p.style.fontWeight = "650";
+      p.textContent = j.boolean ? "true" : "false"; $("sqResult").appendChild(p); sqSetStatus(`ASK · ${ms} ms`); return; }
+    const vars = j.head.vars || [], rows = j.results.bindings;
+    sqLast = { vars, rows };
+    const shown = rows.slice(0, 5000);
+    const t = document.createElement("table"); t.className = "data";
+    const hr = t.createTHead().insertRow(); vars.forEach(v => { const th = document.createElement("th"); th.textContent = v; hr.appendChild(th); });
+    const tb = t.createTBody();
+    shown.forEach(b => { const tr = tb.insertRow(); vars.forEach(v => { const td = tr.insertCell(), c = b[v];
+      if (!c) return; td.textContent = c.type === "uri" ? sqShort(c.value) : c.value;
+      if (c.type === "uri") td.title = c.value;
+      if (/(integer|decimal|double|float|long|int)$/.test(c.datatype || "")) td.className = "num"; }); });
+    $("sqResult").appendChild(t);
+    sqSetStatus(`${rows.length.toLocaleString()} row${rows.length === 1 ? "" : "s"}${rows.length > shown.length ? ` (showing the first ${shown.length.toLocaleString()}; the CSV has all)` : ""} · ${ms} ms`);
+    $("sqCsv").disabled = !rows.length;
+  } catch (e) {
+    const d = document.createElement("div"); d.className = "sq-error"; d.textContent = String(e.message || e);
+    $("sqResult").appendChild(d); sqSetStatus("Query failed", true);
+  } finally { $("sqRun").disabled = false; }
+}
+function sqCsv() {
+  if (!sqLast) return;
+  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const lines = [sqLast.vars.map(q).join(","), ...sqLast.rows.map(b => sqLast.vars.map(v => q(b[v] ? b[v].value : "")).join(","))];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+  a.download = "aqhti-query.csv"; document.body.appendChild(a); a.click(); a.remove();
+}
+SQ_EXAMPLES.forEach(([label], i) => $("sqExample").appendChild(new Option(label, String(i))));
+$("sqExample").addEventListener("change", () => { $("sqText").value = SQ_EXAMPLES[+$("sqExample").value][1]; });
+$("sqText").value = SQ_EXAMPLES[0][1];
+$("sqRepo").textContent = CONFIG.repo;
+$("sqRun").addEventListener("click", sqRun);
+$("sqCsv").addEventListener("click", sqCsv);
+$("sqText").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sqRun(); }
+  else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); const t = e.target, s = t.selectionStart;
+    t.setRangeText("  ", s, t.selectionEnd, "end"); }
+});
+
+/* ---------------- tabs */
+function showView(view) {
+  const sparql = view === "sparql";
+  $("viewDashboard").classList.toggle("hidden", sparql); $("viewSparql").classList.toggle("hidden", !sparql);
+  $("tabDashboard").setAttribute("aria-selected", String(!sparql)); $("tabSparql").setAttribute("aria-selected", String(sparql));
+  if (!sparql) Object.values(charts).forEach(c => c.resize());
+  if (location.hash !== (sparql ? "#sparql" : "")) history.replaceState(null, "", sparql ? "#sparql" : location.pathname + location.search);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+if (location.hash === "#sparql") showView("sparql");
 </script>
 </body>
 </html>
