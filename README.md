@@ -68,7 +68,7 @@ This creates the `AQHTI` repository from `graphdb/repo-config.ttl` and loads eve
 
 - The graphs a file holds are emptied before it loads, so a rerun never duplicates data. `--clear` empties the whole repository first, for an exact copy of the snapshot. `--skip FILE` leaves a file out.
 - `REPO=AQHTI_TEST python3 tools/load_snapshot.py` loads into a different repository.
-- With GraphDB security on, add `GDB_USER=admin GDB_PASSWORD=...` (creating a repository needs an admin).
+- **Admin credentials:** creating, clearing and loading the repository need a GraphDB admin when security is on. The script logs in with GraphDB's default admin account (`admin` / `root`) by itself. If you changed the admin password, pass it: `GDB_USER=admin GDB_PASSWORD=... python3 tools/load_snapshot.py`. A new GraphDB starts with security off, where no login is needed.
 - `./graphdb/init_graphdb.sh data/ttl` is the older route: it loads only the files in `data/ttl/` (no AQS backfill and no derived health-area AQI).
 
 ### Keep the data current (optional)

@@ -6,7 +6,11 @@
 
     python3 tools/load_snapshot.py --clear            # empty the repository first (exact copy of the snapshot)
     REPO=AQHTI_TEST python3 tools/load_snapshot.py    # another repository
-    GDB_USER=admin GDB_PASSWORD=... python3 tools/load_snapshot.py   # when GraphDB security is on
+    GDB_USER=admin GDB_PASSWORD=... python3 tools/load_snapshot.py   # if the admin password isn't the default
+
+Logs in as GraphDB's default admin (admin / root) unless GDB_USER and GDB_PASSWORD are set.
+Creating, deleting (--clear) and loading a repository need an admin when GraphDB security is on.
+With security off (a new GraphDB), no login is needed and a failed default login is ignored.
 
 Before each file is loaded, the graphs it holds (listed in manifest.tsv) are emptied, so a
 rerun replaces them instead of duplicating them. Afterwards the statement count of every graph is
@@ -24,6 +28,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+
+# GraphDB's out-of-the-box admin account; override with GDB_USER / GDB_PASSWORD
+DEFAULT_USER, DEFAULT_PASSWORD = "admin", "root"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -214,6 +221,15 @@ def main():
         if not pw:
             sys.exit("GDB_USER is set but GDB_PASSWORD isn't")
         gdb.login(user, pw)
+        print(f"Logged in as {user}.")
+    else:
+        try:                                         # default admin; harmless when security is off
+            gdb.login(DEFAULT_USER, DEFAULT_PASSWORD)
+            print(f"Logged in as the default admin ({DEFAULT_USER}).")
+        except SystemExit:
+            gdb.token = None
+            print(f"Default admin login ({DEFAULT_USER} / {DEFAULT_PASSWORD}) didn't work; continuing without "
+                  "a login. If GraphDB security is on, set GDB_USER and GDB_PASSWORD to an admin account.")
 
     fresh = False
     if args.repo not in gdb.repositories():
