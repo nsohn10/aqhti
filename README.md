@@ -1,6 +1,6 @@
 # AQHTI: Air Quality Health Trend Indicator
 
-A knowledge graph and web dashboard that compare daily EPA air-quality data for Maricopa County (AQI, PM10, ozone, NO₂, SO₂) with monthly Arizona asthma emergency-department visit rates. You pick a region (all of Maricopa, a city, or one of 51 health areas), the pollutants and a period. The dashboard then shows how closely each pollutant tracks asthma, including correlation, seasonality and lag, with maps and daily calendars. It uses only the monitors inside the region you choose. Every chart can show the SPARQL query behind it.
+A knowledge graph and web dashboard that compare daily EPA air-quality data for Maricopa County (AQI, PM2.5, PM10, ozone, NO₂, SO₂; 2010–2025) with monthly Arizona asthma emergency-department visit rates (2010–2020). You pick a region (all of Maricopa, a city, or one of 51 health areas), the pollutants and a period. The dashboard then shows how closely each pollutant tracks asthma, including correlation, seasonality and lag, with maps and daily calendars. It uses only the monitors inside the region you choose. Every chart can show the SPARQL query behind it.
 
 The project describes patterns that occur together. It doesn't claim that pollution causes the asthma rates.
 
@@ -9,14 +9,19 @@ The project describes patterns that occur together. It doesn't claim that pollut
 ## Architecture
 
 ```
-EPA AirData CSVs ─┐
-                  ├─► Ontotext Refine ─► RDF (Turtle) ─► GraphDB (repo AQHTI) ─► serve_dashboard.py ─► dashboard (Leaflet + Chart.js)
-AZ EPHT asthma  ──┘     (mappings/)                         (graphdb/)              (app/)
-                         ▲
-                  OWL ontology (ontology/)
+EPA AirData CSVs ── Ontotext Refine (mappings/) ──┐
+EPA AQS API ─────── tools/incremental_load.py ────┤
+AZ EPHT export ──── tools/epht_to_ttl.py ─────────┼──► GraphDB (repo AQHTI) ──► serve_dashboard.py ──► dashboard (app/)
+ADHS boundaries ─── tools/build_chaa_links.py ────┤          │    ▲
+OWL ontology (ontology/) ─────────────────────────┘          │    │
+                                                             ▼    │
+                                     tools/build_chaa_aqi.py (daily + monthly health-area AQI)
+
+GraphDB ── tools/export_snapshot.py ──► data/snapshot/ ── tools/load_snapshot.py ──► GraphDB on a fresh clone
 ```
 
-- **Ontology:** OWL 2, aligned with W3C SOSA (sensor observations) and GeoSPARQL (places and geometry). The main classes are `MonitoringSite`, `Monitor`, `DailyPollutantObservation`, `DailyAQIRecord`, `AQICategory`, `HealthOutcomeRecord` and `CommunityHealthAnalysisArea`. Each record carries `aqh:fromSource` for provenance.
+- **Ontology:** OWL 2, aligned with W3C SOSA (sensor observations), GeoSPARQL and KnowWhereGraph (places). The main classes are `MonitoringSite`, `Monitor`, `DailyPollutantObservation`, `DailyAQIRecord`, `MonthlyAirQualitySummary`, `AQICategory`, `HealthOutcomeRecord` and `CommunityHealthAnalysisArea`. Each record carries `aqh:fromSource` for provenance.
+- **Health-area air quality:** monitoring sites are linked to the health area (CHAA) they sit in; each area's daily AQI is the highest pollutant AQI among its monitors (EPA's rule), with areas that have no monitor estimated from the nearest one and flagged. Monthly summaries join the asthma records on area and month.
 - **Store:** GraphDB, using the `rdfsplus-optimized` ruleset so subclass and subproperty inference works. For example, a query for `sosa:Observation` also returns every daily pollutant observation.
 - **App:** a single HTML page. `serve_dashboard.py` serves the page and forwards its read-only SPARQL queries to GraphDB. SPARQL updates are refused.
 
@@ -59,9 +64,9 @@ Wait about 30 seconds, then check that http://localhost:7200 opens the GraphDB W
 ```bash
 python3 tools/load_snapshot.py
 ```
-This creates the `AQHTI` repository from `graphdb/repo-config.ttl` and loads every named graph in `data/snapshot/`: the ontology, the EPA observations (2010–2025, one graph per pollutant and month), the EPHT asthma rates, the site-to-health-area links, the derived daily and monthly health-area AQI, and the loader's watermark. It then checks every graph's statement count against `data/snapshot/manifest.tsv`. Loading takes a few minutes.
+This creates the `AQHTI` repository from `graphdb/repo-config.ttl` and loads every named graph in `data/snapshot/` (about 8.8 million statements in six files): the ontology, the EPA observations (2010–2025, one graph per pollutant and month), the EPHT asthma rates, the site-to-health-area links, the derived daily and monthly health-area AQI, and the loader's watermark. It shows a progress bar, then checks every graph's statement count against `data/snapshot/manifest.tsv`. Loading takes several minutes, because GraphDB also computes inferred statements.
 
-- Each graph is replaced with HTTP PUT, so a rerun never duplicates data. `--clear` empties the repository first, for an exact copy of the snapshot.
+- The graphs a file holds are emptied before it loads, so a rerun never duplicates data. `--clear` empties the whole repository first, for an exact copy of the snapshot. `--skip FILE` leaves a file out.
 - `REPO=AQHTI_TEST python3 tools/load_snapshot.py` loads into a different repository.
 - With GraphDB security on, add `GDB_USER=admin GDB_PASSWORD=...` (creating a repository needs an admin).
 - `./graphdb/init_graphdb.sh data/ttl` is the older route: it loads only the files in `data/ttl/` (no AQS backfill and no derived health-area AQI).
@@ -80,7 +85,7 @@ To rebuild everything from scratch (clear the repository, load `data/ttl/`, pull
 ```bash
 python3 app/serve_dashboard.py
 ```
-Open **http://localhost:8000**. The page connects to the `AQHTI` repository by itself; for another repository, use `http://localhost:8000/?repo=NAME`. When it's connected, the top right of the page reads "Live from GraphDB · 51 health areas · 31 monitors".
+Open **http://localhost:8000**. The page connects to the `AQHTI` repository by itself; for another repository, use `http://localhost:8000/?repo=NAME`. When it's connected, the top right of the page reads "Live from GraphDB · 51 health areas · N monitors".
 
 Queries go back through `serve_dashboard.py`, so GraphDB needs no CORS setup. The server makes only two files reachable, the page and `chaa_boundaries.geojson`, and it refuses SPARQL updates.
 
@@ -99,7 +104,9 @@ docker compose down -v     # also deletes the loaded data
 | Symptom | Fix |
 |---|---|
 | `GraphDB isn't answering at http://localhost:7200` | It's still starting. Check `docker logs aqhti-graphdb`. |
-| GraphDB exits while loading the large pollutant files | Give Docker more memory, or raise `GDB_JAVA_OPTS` in `docker-compose.yml` |
+| GraphDB exits or crawls while loading | Give Docker at least 6 GB, or raise `-Xmx` in `GDB_JAVA_OPTS` in `docker-compose.yml`, then `docker compose up -d --force-recreate graphdb` |
+| `HTTP 403` from `load_snapshot.py` | GraphDB security is on and the user can't create repositories: use an admin (`GDB_USER=admin`) |
+| `Statement counts that differ from the manifest` | Graphs not in the snapshot were already in the repository; rerun with `--clear` |
 | `NetworkError when attempting to fetch resource` | The page can't reach the endpoint. Open http://localhost:8000 with `serve_dashboard.py` running. If you opened the file from disk, recreate GraphDB with `docker compose up -d --force-recreate graphdb` so its CORS setting takes effect |
 | The dashboard shows `HTTP 502` | GraphDB isn't running, or `--graphdb` points to the wrong address |
 | The dashboard shows `HTTP 404` from GraphDB | The repository name in the page doesn't match the one you loaded (`AQHTI`) |
@@ -118,7 +125,7 @@ aws sts get-caller-identity     # confirm the account
 ./deploy/launch_ec2.sh          # t3.small in us-east-2; creates key pair, security group, instance
 ./deploy/deploy.sh data/ttl     # copy app + data, install, load GraphDB
 ```
-Open the URL the script prints.
+Open the URL the script prints. The deploy scripts still load `data/ttl/` (the AirData and EPHT files), not `data/snapshot/`, so the server has no AQS backfill or health-area AQI unless you run `tools/load_snapshot.py` against it.
 
 - **Options:** `INSTANCE_TYPE=t3.medium ./deploy/launch_ec2.sh` or `REGION=us-west-2 ./deploy/launch_ec2.sh`. `setup_server.sh` sizes the GraphDB heap from the instance's RAM. If GraphDB gets killed while loading, use t3.medium.
 - **Updates:** re-run `./deploy/deploy.sh data/ttl`. Add `--no-load` when only the page or the server changed.
@@ -129,9 +136,11 @@ Open the URL the script prints.
 The SSH key is saved to `~/.ssh/aqhti-key.pem`, outside this repo.
 
 ## Data and limitations
-- **Sources:** EPA AirData daily summaries (2020–2025) and the Arizona Environmental Public Health Tracking Network (asthma ED visits, monthly, 2015–2020). See [`data/README.md`](data/README.md).
-- **Overlap:** only 2020 is covered by both datasets, so the cross-dataset comparisons are limited to that year.
-- **Missing sites:** the daily AQI file names some defining sites in Pinal County, and PM2.5 drives the AQI on some days. The pollutant files cover Maricopa County only and have no PM2.5, so those sites have no matching observations.
+- **Sources:** EPA AirData daily files (2020–2025) and the EPA AQS API (2010–2025, including PM2.5), and the Arizona Environmental Public Health Tracking Network (asthma ED visits, monthly by health area, 2010–2020). See [`data/README.md`](data/README.md).
+- **Overlap:** air and asthma data share 2010–2020. ADHS publishes no asthma data by health area after 2020, and 2020 is the pandemic year, when ED visits dropped.
+- **Suppressed cells:** ADHS leaves out area-months with small counts, so a missing record means unknown, not zero.
+- **Monitor coverage:** monitors cluster in central Phoenix, Mesa and Scottsdale. Health areas without a monitor get their nearest monitor's values (within 15 km), flagged as estimates.
+- **Metro AQI sites:** EPA's daily metro AQI sometimes names a defining site in Pinal County, which has no matching observations here; the pollutant data covers Maricopa County only.
 - **Namespace:** the IRIs use the placeholder `http://example.org/aqhti/`.
 
 ## Team

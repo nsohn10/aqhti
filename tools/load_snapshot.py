@@ -81,11 +81,13 @@ class GraphDB:
                                               headers={"Accept": "text/plain"})) as r:
             return int(r.read().decode().strip() or 0)
 
-    def drop(self, graphs):
-        """Empty several graphs with one SPARQL update per 200 (the default graph separately)."""
+    def drop(self, graphs, progress=None):
+        """Empty several graphs, 25 per SPARQL update (the default graph separately)."""
         named = [g for g in graphs if g]
-        for i in range(0, len(named), 200):
-            update = " ;\n".join(f"DROP SILENT GRAPH <{g}>" for g in named[i:i + 200])
+        for i in range(0, len(named), 25):
+            if progress:
+                progress.update(i, f"emptying {named[i].rsplit('/graph/', 1)[-1]}", "graphs")
+            update = " ;\n".join(f"DROP SILENT GRAPH <{g}>" for g in named[i:i + 25])
             self.open(urllib.request.Request(self.repo_url("/statements"),
                                              data=urllib.parse.urlencode({"update": update}).encode(),
                                              headers={"Content-Type": "application/x-www-form-urlencoded"})).close()
@@ -102,19 +104,31 @@ class GraphDB:
     def clear(self):
         self.open(urllib.request.Request(self.repo_url("/statements"), method="DELETE")).close()
 
+    def delete_repository(self):
+        """True if deleted; False if this user may not delete repositories."""
+        try:
+            self.open(urllib.request.Request(f"{self.url}/rest/repositories/{self.repo}", method="DELETE"),
+                      quiet=True).close()
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                return False
+            raise
+
 
 class Progress:
     """One status line redrawn in place on a terminal; a line every 10% when output is redirected."""
     def __init__(self, total):
         self.total, self.start, self.tty, self.shown = total, time.time(), sys.stderr.isatty(), -1
 
-    def update(self, done, label):
+    def update(self, done, label, unit="statements"):
+        self.unit = unit
         frac = min(done / self.total, 1) if self.total else 1
         took = time.time() - self.start
         rate = done / took if took else 0
         left = (self.total - done) / rate if rate else 0
         bar = "#" * int(frac * 30) + "-" * (30 - int(frac * 30))
-        line = (f"[{bar}] {done:,}/{self.total:,} statements  {rate:,.0f}/s  {clock(took)} elapsed"
+        line = (f"[{bar}] {done:,}/{self.total:,} {self.unit}  {rate:,.0f}/s  {clock(took)} elapsed"
                 + (f", ~{clock(left)} left" if 0 < done < self.total else "") + f"  {label}")
         if self.tty:
             width = shutil.get_terminal_size((100, 20)).columns
@@ -176,18 +190,25 @@ def main():
         print("Leaving out: " + (", ".join(skipped) or "(nothing matched)"))
 
     gdb = GraphDB(args.graphdb, args.repo)
-    for attempt in range(12):                      # GraphDB takes a while to start after docker compose up
+    print(f"Connecting to GraphDB at {gdb.url} (repository {args.repo}) ...", flush=True)
+    deadline = time.time() + 300                   # GraphDB can take a minute or two after docker compose up
+    while True:
         try:
-            gdb.open(urllib.request.Request(f"{gdb.url}/rest/repositories"), quiet=True).close()
+            with urllib.request.urlopen(f"{gdb.url}/rest/repositories", timeout=5):
+                pass
             break
         except urllib.error.HTTPError as e:
-            if e.code == 401:
-                break                                # security on: answering, needs a login
-            raise
-        except SystemExit:
-            if attempt == 11:
-                raise
-            print("Waiting for GraphDB ..."); time.sleep(5)
+            if e.code in (401, 403):
+                break                                # security on: it answers, it just needs a login
+            reason = f"HTTP {e.code}"
+        except Exception as e:                       # refused, reset or no answer within 5 s
+            reason = getattr(e, "reason", None) or type(e).__name__
+        if time.time() > deadline:
+            sys.exit(f"GraphDB at {gdb.url} still isn't answering after 5 minutes ({reason}). "
+                     "Check: docker compose ps   and   docker logs aqhti-graphdb")
+        print(f"  GraphDB isn't ready yet ({reason}); retrying in 5 s ...", flush=True)
+        time.sleep(5)
+    print("GraphDB is answering.", flush=True)
     user, pw = os.environ.get("GDB_USER"), os.environ.get("GDB_PASSWORD")
     if user:
         if not pw:
@@ -202,23 +223,43 @@ def main():
             sys.exit(f"GraphDB accepted the config but there's no repository {args.repo}; check {args.config}")
         print(f"Created repository {args.repo}")
     elif args.clear:
-        gdb.clear()
+        print(f"Clearing repository {args.repo}: deleting it and creating it again empty ...", flush=True)
+        if gdb.delete_repository():
+            gdb.create_repository(args.config)
+            if args.repo not in gdb.repositories():
+                sys.exit(f"Deleted {args.repo} but couldn't create it again; check {args.config}")
+            print(f"Recreated repository {args.repo} (empty)")
+        else:
+            print(f"  user {os.environ.get('GDB_USER')} may not delete repositories, so deleting every statement "
+                  "instead. With a large repository this takes several minutes, with no progress to show "
+                  "(use an admin, GDB_USER=admin, to make it instant) ...", flush=True)
+            t0 = time.time()
+            gdb.clear()
+            print(f"Emptied repository {args.repo} in {clock(time.time() - t0)}")
         fresh = True
-        print(f"Emptied repository {args.repo}")
 
     started = time.time()
     files = list(dict.fromkeys(name for name, _, _ in rows))       # manifest order = load order
     if not fresh:                                                  # replace, don't add to, what's there
-        print("Emptying the graphs the snapshot will replace ...", flush=True)
-        gdb.drop([g for _, g, _ in rows])
+        graphs = [g for _, g, _ in rows]
+        print(f"Emptying the {len(graphs)} graphs the snapshot will replace (slow when they hold data; "
+              f"--clear is faster for a full reload) ...", flush=True)
+        dp = Progress(len([g for g in graphs if g]))
+        dp.update(0, "starting", "graphs")
+        gdb.drop(graphs, dp)
+        dp.update(dp.total, "done", "graphs")
+        dp.finish()
     total = sum(n for _, _, n in rows)
     print(f"Loading {total:,} statements from {len(files)} files "
           f"(GraphDB also infers statements as it goes, so expect several minutes)", flush=True)
     progress, done = Progress(total), 0
+    progress.update(0, "starting")
     for name in files:
         expected = sum(n for f, _, n in rows if f == name)
         sent_lines = 0
+        progress.update(done, f"{name}: reading")
         for _, data in chunks(os.path.join(args.snapshot, name), args.batch):
+            progress.update(done + min(sent_lines, expected), f"{name}: GraphDB loading")
             gdb.load_file(name, data)
             sent_lines += data.count(b"\n")
             progress.update(done + min(sent_lines, expected), name)
