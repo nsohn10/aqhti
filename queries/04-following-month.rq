@@ -1,0 +1,18 @@
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+# Match consecutive calendar months; omit pairs missing either EPHT rate.
+SELECT ?area ?period ?next_period ?bad_days ?estimated ?rate ?next_rate
+       ((?next_rate - ?rate) AS ?delta) WHERE {
+  ?air a aqh:MonthlyAirQualitySummary ; aqh:forArea ?chaa ; aqh:reportingPeriod ?period ;
+       aqh:unhealthyDayCount ?bad_days ; aqh:basedOnNearestSite ?estimated .
+  FILTER(?bad_days >= 1)
+  ?chaa rdfs:label ?area .
+  ?health a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ; aqh:reportingPeriod ?period ; aqh:measureValue ?rate .
+  BIND(xsd:integer(SUBSTR(STR(?period),1,4)) AS ?year)
+  BIND(xsd:integer(SUBSTR(STR(?period),6,2)) AS ?month)
+  BIND(IF(?month=12, 1, ?month+1) AS ?nextMonth)
+  BIND(STRDT(CONCAT(STR(IF(?month=12, ?year+1, ?year)), "-", IF(?nextMonth<10,"0",""), STR(?nextMonth)), xsd:gYearMonth) AS ?next_period)
+  ?later a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ; aqh:reportingPeriod ?next_period ; aqh:measureValue ?next_rate .
+} ORDER BY ?area ?period

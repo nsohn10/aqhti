@@ -1,0 +1,40 @@
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sosa: <http://www.w3.org/ns/sosa/>
+# Compare 2020 against matched area/calendar-month years from 2010 through 2019.
+# Weight daily observations equally within each area-month, then baseline years equally.
+SELECT ?area ?month ?baseline_years ?pm10 ?pm10_baseline ?rate ?rate_baseline
+       (?pm10 > ?pm10_baseline AS ?pm10_above) (?rate > ?rate_baseline AS ?rate_above)
+WHERE {
+  {
+    SELECT ?chaa ?month (COUNT(?priorPM) AS ?baseline_years)
+           (AVG(?priorPM) AS ?pm10_baseline) (AVG(?priorRate) AS ?rate_baseline)
+           (MAX(?currentPM) AS ?pm10) (MAX(?currentRate) AS ?rate)
+    WHERE {
+      {
+        SELECT ?chaa ?period (AVG(?concentration) AS ?monthlyPM) WHERE {
+          ?obs a aqh:DailyPollutantObservation ; sosa:observedProperty aqh:PM10 ;
+               sosa:hasFeatureOfInterest ?site ; aqh:sampleDuration "24-HR BLK AVG" ;
+               aqh:arithmeticMean ?concentration ; aqh:observationDate ?date .
+          ?site aqh:locatedIn ?chaa .
+          ?chaa a aqh:CommunityHealthAnalysisArea ; aqh:areaCode ?code .
+      # Same 51 CHAA codes as the dashboard, including code 80.
+      VALUES ?code { "29" "30" "31" "32" "33" "34" "35" "36" "37" "38" "39" "40" "41" "42" "43" "44" "45" "46" "47" "48" "49" "50" "51" "52" "53" "54" "55" "56" "57" "58" "59" "60" "61" "62" "63" "64" "65" "66" "67" "68" "69" "71" "72" "74" "75" "76" "77" "78" "79" "80" "81" }
+          FILTER(YEAR(?date) >= 2010 && YEAR(?date) <= 2020)
+          BIND(STRDT(SUBSTR(STR(?date), 1, 7), xsd:gYearMonth) AS ?period)
+        } GROUP BY ?chaa ?period
+      }
+      ?health a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ;
+              aqh:reportingPeriod ?period ; aqh:measureValue ?monthlyRate .
+      BIND(xsd:integer(SUBSTR(STR(?period), 6, 2)) AS ?month)
+      BIND(STRSTARTS(STR(?period), "2020-") AS ?current)
+      BIND(IF(?current, ?monthlyPM, ?unbound) AS ?currentPM)
+      BIND(IF(?current, ?monthlyRate, ?unbound) AS ?currentRate)
+      BIND(IF(?current, ?unbound, ?monthlyPM) AS ?priorPM)
+      BIND(IF(?current, ?unbound, ?monthlyRate) AS ?priorRate)
+    } GROUP BY ?chaa ?month
+    HAVING(COUNT(?priorPM) >= 3 && COUNT(?currentPM) = 1)
+  }
+  ?chaa rdfs:label ?area .
+} ORDER BY ?area ?month

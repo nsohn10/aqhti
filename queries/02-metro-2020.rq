@@ -1,0 +1,25 @@
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+# Monthly Phoenix metro AQI and equally weighted reporting Maricopa CHAA rates.
+SELECT (xsd:integer(?ym) AS ?month) ?metro_aqi ?days ?mean_chaa_rate ?reporting_areas WHERE {
+  {
+    SELECT ?ym (AVG(?value) AS ?metro_aqi) (COUNT(DISTINCT ?date) AS ?days) WHERE {
+      ?daily a aqh:DailyAQIRecord ; aqh:observationDate ?date ; aqh:aqiValue ?value ;
+             aqh:forArea <http://example.org/aqhti/resource/cbsa/Phoenix-Mesa-Scottsdale-AZ> .
+      FILTER(YEAR(?date) = 2020)
+      BIND(SUBSTR(STR(?date),6,2) AS ?ym)
+    } GROUP BY ?ym
+  }
+  {
+    SELECT ?ym (AVG(?rate) AS ?mean_chaa_rate) (COUNT(DISTINCT ?chaa) AS ?reporting_areas) WHERE {
+      ?chaa a aqh:CommunityHealthAnalysisArea ; aqh:areaCode ?code .
+      # Same 51 CHAA codes as the dashboard, including code 80.
+      VALUES ?code { "29" "30" "31" "32" "33" "34" "35" "36" "37" "38" "39" "40" "41" "42" "43" "44" "45" "46" "47" "48" "49" "50" "51" "52" "53" "54" "55" "56" "57" "58" "59" "60" "61" "62" "63" "64" "65" "66" "67" "68" "69" "71" "72" "74" "75" "76" "77" "78" "79" "80" "81" }
+      ?health a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ; aqh:reportingPeriod ?period ; aqh:measureValue ?rate .
+      FILTER(STRSTARTS(STR(?period), "2020-"))
+      BIND(SUBSTR(STR(?period), 6, 2) AS ?ym)
+    } GROUP BY ?ym
+  }
+} ORDER BY ?month

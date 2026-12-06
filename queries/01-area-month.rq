@@ -1,0 +1,26 @@
+### Air quality next to asthma ED visits, by CHAA and month
+# Needs tools/build_chaa_links.py --load and tools/build_chaa_aqi.py first.
+# Joins the derived monthly air summaries to EPHT records on area + reportingPeriod.
+# estimated = true when the CHAA has no monitor inside and uses its nearest site.
+# Describes co-occurrence only; it says nothing about cause.
+
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?area ?period ?meanAQI ?maxAQI ?unhealthyDays ?daysWithData ?estimated ?asthmaEDRate
+WHERE {
+  ?air a aqh:MonthlyAirQualitySummary ;
+       aqh:forArea ?chaa ;
+       aqh:reportingPeriod ?period ;
+       aqh:meanAQI ?meanAQI ;
+       aqh:maxAQI ?maxAQI ;
+       aqh:unhealthyDayCount ?unhealthyDays ;
+       aqh:dayCount ?daysWithData ;
+       aqh:basedOnNearestSite ?estimated .
+  ?health a aqh:HealthOutcomeRecord ;
+          aqh:forArea ?chaa ;
+          aqh:reportingPeriod ?period ;
+          aqh:measureValue ?asthmaEDRate .
+  ?chaa rdfs:label ?area .
+}
+ORDER BY ?area ?period

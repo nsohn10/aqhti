@@ -1,0 +1,22 @@
+PREFIX aqh: <http://example.org/aqhti/ontology#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+# Keep all Maricopa CHAAs, including areas without an air summary in 2010-2020.
+SELECT ?code ?area (132 AS ?possible) (COUNT(?summary) AS ?air)
+       (COUNT(?rate) AS ?paired) ((COUNT(?summary)-COUNT(?rate)) AS ?air_without_rate)
+       (SUM(IF(BOUND(?rate), IF(?rate=0,1,0),0)) AS ?paired_zero)
+       (SUM(IF(BOUND(?nearest), IF(?nearest,1,0),0)) AS ?estimated)
+WHERE {
+  ?chaa a aqh:CommunityHealthAnalysisArea ; aqh:areaCode ?code ; rdfs:label ?area .
+      # Same 51 CHAA codes as the dashboard, including code 80.
+      VALUES ?code { "29" "30" "31" "32" "33" "34" "35" "36" "37" "38" "39" "40" "41" "42" "43" "44" "45" "46" "47" "48" "49" "50" "51" "52" "53" "54" "55" "56" "57" "58" "59" "60" "61" "62" "63" "64" "65" "66" "67" "68" "69" "71" "72" "74" "75" "76" "77" "78" "79" "80" "81" }
+  OPTIONAL {
+    ?summary a aqh:MonthlyAirQualitySummary ; aqh:forArea ?chaa ;
+             aqh:reportingPeriod ?period ; aqh:basedOnNearestSite ?nearest .
+    FILTER(SUBSTR(STR(?period),1,4) >= "2010" && SUBSTR(STR(?period),1,4) <= "2020")
+    OPTIONAL {
+      ?health a aqh:HealthOutcomeRecord ; aqh:forArea ?chaa ; aqh:reportingPeriod ?period ; aqh:measureValue ?rate .
+    }
+  }
+} GROUP BY ?code ?area ORDER BY xsd:integer(?code)
