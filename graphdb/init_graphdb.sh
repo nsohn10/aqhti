@@ -16,7 +16,7 @@
 # - Prints record counts at the end.
 set -euo pipefail
 
-GRAPHDB_URL="${GRAPHDB_URL:-http://localhost:7200}"
+GRAPHDB_URL="${GRAPHDB_URL:-http://127.0.0.1:7200}"
 REPO="${REPO:-AQHTI}"
 DIR="."
 RESET=0

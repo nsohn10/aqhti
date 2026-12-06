@@ -19,7 +19,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(dirname "$HERE")"
-GRAPHDB_URL="${GRAPHDB_URL:-http://localhost:7200}"
+GRAPHDB_URL="${GRAPHDB_URL:-http://127.0.0.1:7200}"
 REPO="${REPO:-AQHTI}"
 export GRAPHDB_URL REPO
 YES=0

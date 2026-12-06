@@ -197,7 +197,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--boundaries", default=os.path.join(ROOT, "app", "chaa_boundaries.geojson"))
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "ttl", "chaa_links.ttl"))
-    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://localhost:7200"))
+    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://127.0.0.1:7200"))
     ap.add_argument("--repo", default=os.environ.get("REPO", "AQHTI"))
     ap.add_argument("--max-km", type=float, default=15.0,
                     help="only record a nearest site within this distance of a CHAA's centroid")

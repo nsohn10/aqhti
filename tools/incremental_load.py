@@ -375,7 +375,7 @@ def main():
     ap.add_argument("--params", default=DEFAULT_PARAMS)
     ap.add_argument("--from-year", type=int, default=FIRST_YEAR,
                     help=f"first sample year an incremental run checks for changes (default {FIRST_YEAR})")
-    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://localhost:7200"))
+    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://127.0.0.1:7200"))
     ap.add_argument("--repo", default=os.environ.get("REPO", "AQHTI"))
     ap.add_argument("--save-dir", help="also write each month's Turtle under this folder")
     ap.add_argument("--no-derive", action="store_true", help="don't rebuild CHAA links / CHAA AQI")

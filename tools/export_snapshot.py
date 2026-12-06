@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export the AQHTI repository from GraphDB into data/snapshot/ as a handful of gzipped N-Quads files.
 
-    python3 tools/export_snapshot.py                  # from http://localhost:7200, repository AQHTI
+    python3 tools/export_snapshot.py                  # from http://127.0.0.1:7200, repository AQHTI
     GDB_USER=aqhti-loader GDB_PASSWORD=... python3 tools/export_snapshot.py   # when reads need a login
 
 Writes, replacing what was there (about six files, however many graphs the repository has):
@@ -122,7 +122,7 @@ LOAD_ORDER = lambda name: (name == "default.nt.gz", name != "ontology.nq.gz", na
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://localhost:7200"))
+    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://127.0.0.1:7200"))
     ap.add_argument("--repo", default=os.environ.get("REPO", "AQHTI"))
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "snapshot"))
     args = ap.parse_args()

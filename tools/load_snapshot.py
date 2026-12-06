@@ -176,7 +176,7 @@ def read_manifest(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://localhost:7200"))
+    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://127.0.0.1:7200"))
     ap.add_argument("--repo", default=os.environ.get("REPO", "AQHTI"))
     ap.add_argument("--snapshot", default=os.path.join(ROOT, "data", "snapshot"))
     ap.add_argument("--config", default=os.path.join(ROOT, "graphdb", "repo-config.ttl"))

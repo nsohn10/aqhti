@@ -174,7 +174,7 @@ const EMBEDDED_GEO = /*GEO_DATA*/null;   // CHAA boundaries built into the page 
 
 /* ---------------- configuration */
 const CONFIG = {
-  endpoint: location.protocol.startsWith("http") ? location.origin : "http://localhost:7200",
+  endpoint: location.protocol.startsWith("http") ? location.origin : "http://127.0.0.1:7200",
   repo: new URLSearchParams(location.search).get("repo") || "AQHTI"
 };
 const SERIES = [   // fixed order and colour per pollution series

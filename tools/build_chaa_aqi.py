@@ -171,7 +171,7 @@ def parse_years(spec):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://localhost:7200"))
+    ap.add_argument("--graphdb", default=os.environ.get("GRAPHDB_URL", "http://127.0.0.1:7200"))
     ap.add_argument("--repo", default=os.environ.get("REPO", "AQHTI"))
     ap.add_argument("--years", help="e.g. 2020-2025 or 2024 (default: every year with site observations)")
     ap.add_argument("--dry-run", action="store_true", help="print the updates instead of running them")

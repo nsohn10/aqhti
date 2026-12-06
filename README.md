@@ -58,7 +58,9 @@ GraphDB ── tools/export_snapshot.py ──► data/snapshot/ ── tools/lo
 ```bash
 docker compose up -d graphdb
 ```
-Wait about 30 seconds, then check that http://localhost:7200 opens the GraphDB Workbench.
+Wait about 30 seconds, then check that http://127.0.0.1:7200 opens the GraphDB Workbench.
+
+All the scripts and the dashboard talk to GraphDB at `http://127.0.0.1:7200`, the address Docker publishes it on. Use that address rather than `localhost`: on macOS `localhost` can resolve to the IPv6 address `::1`, and if another GraphDB is running (for example the GraphDB Desktop app), `localhost` and `127.0.0.1` can reach different servers. Quit GraphDB Desktop while using the Docker GraphDB. To use a different server, set `GRAPHDB_URL` for the scripts and pass the same address to `serve_dashboard.py --graphdb`.
 
 ### 2. Create the repository and load the data
 ```bash
@@ -89,10 +91,10 @@ Open **http://localhost:8000**. The page connects to the `AQHTI` repository by i
 
 Queries go back through `serve_dashboard.py`, so GraphDB needs no CORS setup. The server makes only two files reachable, the page and `chaa_boundaries.geojson`, and it refuses SPARQL updates.
 
-You can also open `app/aqhti-dashboard.html` straight from disk. It then queries `http://localhost:7200` directly, which works because `docker-compose.yml` turns on CORS in GraphDB. In that case the map boundaries come from the online ADHS layer instead of the local file.
+You can also open `app/aqhti-dashboard.html` straight from disk. It then queries `http://127.0.0.1:7200` directly, which works because `docker-compose.yml` turns on CORS in GraphDB. In that case the map boundaries come from the online ADHS layer instead of the local file.
 
 ### 4. Explore with SPARQL (optional)
-In the Workbench (http://localhost:7200 → SPARQL), choose the `AQHTI` repository and run the queries in `queries/trend-queries.rq`. The SPARQL tab can chart SELECT results.
+In the Workbench (http://127.0.0.1:7200 → SPARQL), choose the `AQHTI` repository and run the queries in `queries/trend-queries.rq`. The SPARQL tab can chart SELECT results.
 
 ### Stop
 ```bash
@@ -103,7 +105,9 @@ docker compose down -v     # also deletes the loaded data
 ### Troubleshooting
 | Symptom | Fix |
 |---|---|
-| `GraphDB isn't answering at http://localhost:7200` | It's still starting. Check `docker logs aqhti-graphdb`. |
+| `GraphDB isn't answering at http://127.0.0.1:7200` | It's still starting. Check `docker logs aqhti-graphdb`. |
+| The dashboard says `Unknown repository: AQHTI` but the load succeeded | The data went into a different GraphDB than the one the dashboard asks. Run `lsof -nP -iTCP:7200 -sTCP:LISTEN`; if two programs listen (Docker and GraphDB Desktop), quit one. Load and serve against the same address: `GRAPHDB_URL=http://127.0.0.1:7200 python3 tools/load_snapshot.py` and `python3 app/serve_dashboard.py --graphdb http://127.0.0.1:7200`, then reload the page |
+| The dashboard shows saved sample data right after `load_snapshot.py --clear` | It loaded while the repository was being recreated; reload the page once loading has finished |
 | GraphDB exits or crawls while loading | Give Docker at least 6 GB, or raise `-Xmx` in `GDB_JAVA_OPTS` in `docker-compose.yml`, then `docker compose up -d --force-recreate graphdb` |
 | `HTTP 403` from `load_snapshot.py` | GraphDB security is on and the user can't create repositories: use an admin (`GDB_USER=admin`) |
 | `Statement counts that differ from the manifest` | Graphs not in the snapshot were already in the repository; rerun with `--clear` |
